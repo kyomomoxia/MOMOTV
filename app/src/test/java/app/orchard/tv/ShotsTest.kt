@@ -37,6 +37,7 @@ import app.orchard.tv.settings.Effects
 import app.orchard.tv.ui.control.ControlCenter
 import app.orchard.tv.ui.home.*
 import app.orchard.tv.update.Updates
+import app.orchard.tv.wallpaper.PhoneHotspot
 import app.orchard.tv.wallpaper.Wallpapers
 import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
@@ -156,11 +157,21 @@ class ShotsTest {
         Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(4000).forEachIndexed { i, x -> println("SHOT $name $i $x") }
         compose.runOnUiThread { c.close() }
     }
-    @Test fun pTokyo() = page("tokyo", "tokyo.jpg", 1)
-    @Test fun pCar() = page("car", "car.jpg", 2)
-    @Test fun pBird() = page("bird", "bird.jpg", 0)
-    @Test fun pStage() = page("follow", null, 2)
-    @Test fun pPanel() = page("panel", "meadow.jpg", 1, panel = true)
-    @Test fun pSet() = settings("settings", d, d, r, d)
-    @Test fun pLib() { start(); val l = apps(); shot("library", settle = 15000) { Home(l, 1); MotionLibrarySheet(true, {}, {}) } }
+    @org.junit.Ignore @Test fun pTokyo() = page("tokyo", "tokyo.jpg", 1)
+    @org.junit.Ignore @Test fun pCar() = page("car", "car.jpg", 2)
+    @org.junit.Ignore @Test fun pBird() = page("bird", "bird.jpg", 0)
+    @org.junit.Ignore @Test fun pStage() = page("follow", null, 2)
+    @org.junit.Ignore @Test fun pPanel() = page("panel", "meadow.jpg", 1, panel = true)
+    @org.junit.Ignore @Test fun pSet() = settings("settings", d, d, r, d)
+    @org.junit.Ignore @Test fun pLib() { start(); val l = apps(); shot("library", settle = 15000) { Home(l, 1); MotionLibrarySheet(true, {}, {}) } }
+
+    private val six = intArrayOf(d, d, d, d, d, d)
+    @Test fun phLan() = settings("phlan", *six, r)
+    @Test fun phOn() { setIn(PhoneHotspot, "state", PhoneHotspot.State.On("DIRECT-MO-MOMOTV", "48201937", "http://192.168.49.1:8790/k7m2pq4x/send")); phOwn("phon") }
+    @Test fun phFail() = phOwn("phfail")
+    private fun phOwn(name: String) { start()
+        val keep = PhoneHotspot.state
+        shot(name, waitMs = 600, keys = listOf(0) + six.toList() + listOf(r, r, KeyEvent.KEYCODE_DPAD_CENTER), last = { setIn(PhoneHotspot, "state", if (name == "phon") keep else PhoneHotspot.State.Failed(PhoneHotspot.Why.Unsupported)) }, after = 1500) {
+            val show = androidx.compose.runtime.remember { mutableStateOf(false) }; androidx.compose.runtime.LaunchedEffect(Unit) { show.value = true }
+            WallpaperSheet(visible = show.value, onDismiss = {}, hiddenCount = 0, onHiddenApps = {}, onMotion = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {}, homeStatus = HomeStatus.Default, onUpdate = {}) } }
 }

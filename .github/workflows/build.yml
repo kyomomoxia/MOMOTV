@@ -11,4 +11,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/cache@v4
         with: { path: ~/.m2/repository/org/robolectric, key: "robolectric-preview", restore-keys: robolectric- }
-      - run: ./gradlew --console=plain --continue testStandardReleaseUnitTest --tests app.orchard.tv.ShotsTest
+      - run: ./gradlew --console=plain --continue testStandardReleaseUnitTest --tests app.orchard.tv.ShotsTest --tests "*PhoneHotspotTest"
