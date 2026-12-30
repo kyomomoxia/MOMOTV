@@ -79,13 +79,22 @@ jobs:
       - name: 发布
         run: |
           version=$(cat out/version.txt)
-          case "$GITHUB_REF_NAME" in
+          tag=$GITHUB_REF_NAME
+          case "$tag" in
             "$version"-test*)
-              gh release create "$GITHUB_REF_NAME" out/momotv-*.apk out/SHA256SUMS --prerelease \
-                --title "MOMOTV ${version#v} 测试版 ${GITHUB_REF_NAME##*-test}" --notes-file .github/release-test.md ;;
+              title="MOMOTV ${version#v} 测试版 ${tag##*-test}"
+              files=(out/momotv-*.apk out/SHA256SUMS)
+              flags=(--prerelease) ;;
             "$version")
               [ "$SIGNED" = true ] || { echo "::error::正式版需要固定签名，请先配置签名密钥"; exit 1; }
-              gh release create "$GITHUB_REF_NAME" out/momotv-*.apk out/version.txt out/SHA256SUMS \
-                --title "MOMOTV ${version#v}" --generate-notes ;;
-            *) echo "::error::标签 $GITHUB_REF_NAME 和版本 $version 对不上"; exit 1 ;;
+              title="MOMOTV ${version#v}"
+              files=(out/momotv-*.apk out/version.txt out/SHA256SUMS)
+              flags=(--prerelease=false) ;;
+            *) echo "::error::标签 $tag 和版本 $version 对不上"; exit 1 ;;
           esac
+          # 在网页上点「发布」时 Release 已经建好，这里把安装包补上去。
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "$title" --notes "" "${flags[@]}"
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber
+          case "$tag" in *-test*) gh release edit "$tag" --title "$title" --notes-file .github/release-test.md "${flags[@]}" ;; esac
