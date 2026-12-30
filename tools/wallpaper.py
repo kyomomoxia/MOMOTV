@@ -2,7 +2,7 @@
 """Puts a film into MOMOTV's online wallpaper library (wallpapers/), or checks the library.
 
   tools/wallpaper.py add film.mp4 --id aurora-lake --category scenery --zh 极光雪山 --en "Aurora Lake" \\
-      --source "MOMOTV 原创" --license "MIT" [--credit "© ..."] [--start 3 --seconds 12] [--loop-fade 1.5] [--at 0.4]
+      --source "MOMOTV 原创" --license "MIT" [--credit "© ..."] [--start 3 --seconds 12] [--loop-fade 1.5 | --there-and-back] [--crop-x 0.5] [--at 0.4]
   tools/wallpaper.py check
 
 It is made to play on old TVs too: 1080p H.264 High 4.1, 30 frames a second, no sound, index at the front.
@@ -29,6 +29,12 @@ def probe(path):
     return json.loads(out)
 
 
+def fps(path):
+    # A film at 24 stays at 24: made into 30, every fourth picture stood still.
+    n, d = next(s for s in probe(path)['streams'] if s['codec_type'] == 'video')['r_frame_rate'].split('/')
+    return f'{n}/{d}' if int(n) / int(d) <= 30.5 else '30'
+
+
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -38,14 +44,17 @@ HEVC = ['-c:v', 'libx265', '-preset', 'medium', '-profile:v', 'main', '-tag:v', 
 
 
 def encode(a, film, seconds, w, h, codec, rate, crf):
-    fit = f'scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},fps=30,format=yuv420p'
+    fit = f'scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}:(iw-ow)*{a.crop_x},fps={fps(a.file)},format=yuv420p'
     if a.loop_fade:
         # The end fades into the frames before the start: a loop out of a shot that is not one.
         f = a.loop_fade
         graph = f'[0:v]{fit},split[x][y];[x]trim={f}:{seconds},setpts=PTS-STARTPTS[a];[y]trim=0:{f},setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration={f}:offset={seconds - 2 * f},format=yuv420p[v]'
+    elif a.there_and_back: graph = f'[0:v]{fit},split[x][y];[y]reverse,trim=start_frame=1,setpts=PTS-STARTPTS[r];[x][r]concat[v]'
     else: graph = f'[0:v]{fit}[v]'
+    # As much as fits in a file jsDelivr serves.
+    rate = min(rate, round(ONE * 8 / 1e6 * .93 / (seconds * 2 if a.there_and_back else seconds - a.loop_fade), 1))
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(a.start), '-t', str(seconds), '-i', a.file, '-filter_complex', graph, '-map', '[v]', '-an',
-                    *codec, '-crf', str(crf), '-maxrate', f'{rate}M', '-bufsize', f'{rate * 1.4}M', '-g', '60',
+                    *codec, '-crf', str(crf), '-maxrate', f'{rate}M', '-bufsize', f'{rate * 1.2:.1f}M', '-g', '60',
                     '-map_metadata', '-1', '-movflags', '+faststart', str(film)], check=True)
     if film.stat().st_size > ONE: sys.exit(f'{film.name}: {film.stat().st_size / 1e6:.1f} MB, over what jsDelivr serves; shorter, or a higher --crf')
 
@@ -75,7 +84,7 @@ def add(a):
 
 
 def check(_=None):
-    index = json.loads(INDEX.read_text()); keys = [c['key'] for c in index['categories']]; wrong = []; named = {'index.json', 'README.md'}
+    index = json.loads(INDEX.read_text()); keys = [c['key'] for c in index['categories']]; wrong = []; named = {'index.json', 'README.md', 'PROMPTS.md'}
     assert len(set(keys)) == len(keys), 'a category twice'
     ids = [i['id'] for i in index['items']]
     if len(set(ids)) != len(ids): wrong.append('an id twice')
@@ -100,7 +109,7 @@ def check(_=None):
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = p.add_subparsers(dest='do', required=True)
 q = s.add_parser('add'); q.add_argument('file')
 for n in ('id', 'category', 'zh', 'en', 'source', 'license'): q.add_argument('--' + n, required=True)
-q.add_argument('--credit'); q.add_argument('--ref'); q.add_argument('--start', type=float, default=0); q.add_argument('--seconds', type=float); q.add_argument('--loop-fade', type=float, default=0); q.add_argument('--at', type=float, default=.35); q.add_argument('--crf', type=int, default=21)
+q.add_argument('--credit'); q.add_argument('--ref'); q.add_argument('--there-and-back', action='store_true'); q.add_argument('--crop-x', type=float, default=.5); q.add_argument('--start', type=float, default=0); q.add_argument('--seconds', type=float); q.add_argument('--loop-fade', type=float, default=0); q.add_argument('--at', type=float, default=.35); q.add_argument('--crf', type=int, default=21)
 q.set_defaults(run=add); s.add_parser('check').set_defaults(run=check)
 if __name__ == '__main__':
     a = p.parse_args(); a.run(a)
