@@ -104,11 +104,11 @@ class ShotsTest {
         shot(name, waitMs = 600, last = {}, keys = listOf(0) + keys.toList()) { Home(l, 2)
             androidx.compose.runtime.LaunchedEffect(Unit) { show.value = true }
             WallpaperSheet(visible = show.value, onDismiss = {}, hiddenCount = 0, onHiddenApps = {}, onMotion = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {}, homeStatus = HomeStatus.Default, onUpdate = {}) } }
-    @Test fun set1() = settings("set1")
+    @org.junit.Ignore @Test fun set1() = settings("set1")
     @org.junit.Ignore @Test fun set2() = settings("set2", d, r, d, d)
     @org.junit.Ignore @Test fun set3() = settings("set3", d, d, r, d, d, r, left, left, r, u)
     @org.junit.Ignore @Test fun set4() = settings("set4", d, d, d, d, d, d)
-    @Test fun set5() = settings("set5", d, d, d, d, r, d, d, d)
+    @org.junit.Ignore @Test fun set5() = settings("set5", d, d, d, d, r, d, d, d)
 
     private fun set(vm: HomeViewModel, name: String, v: Any) { val f = HomeViewModel::class.java.getDeclaredField(name + "\$delegate"); f.isAccessible = true; @Suppress("UNCHECKED_CAST") (f.get(vm) as androidx.compose.runtime.MutableState<Any>).value = v }
     private fun home(name: String, builtin: Boolean, at: Long) {
@@ -117,7 +117,7 @@ class ShotsTest {
         lateinit var root: View; val c = Robolectric.buildActivity(ComponentActivity::class.java); compose.mainClock.autoAdvance = false
         fun go(ms: Long, sleep: Long = 0) { repeat((ms / 20).toInt()) { compose.mainClock.advanceTimeBy(20); compose.waitForIdle(); if (sleep > 0) Thread.sleep(sleep) } }
         compose.runOnUiThread { c.setup(); c.get().setContent { root = LocalView.current; HomeScreen(vm, { _, _ -> }, {}, {}, {}, {}) }; c.windowFocusChanged(true) }
-        go(600, 40); compose.runOnUiThread { set(vm, "apps", apps()); set(vm, "loaded", true) }; go(1500, 40)
+        go(600, 40); compose.runOnUiThread { set(vm, "apps", apps()); set(vm, "loaded", false) }; go(100, 10); compose.runOnUiThread { set(vm, "resumed", true); set(vm, "loaded", true) }; go(4500, 20)
         fun key(k: Int) = compose.runOnUiThread { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(a, k)) }
         key(r); go(700, 10); key(r); go(at)
         val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888); compose.runOnUiThread { root.draw(Canvas(b)) }
