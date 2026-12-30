@@ -1,0 +1,112 @@
+package app.orchard.tv
+
+import android.app.Application
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.Base64
+import android.view.KeyEvent
+import android.view.View
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import app.orchard.tv.system.HomeStatus
+import app.orchard.tv.ui.wallpaper.WallpaperSheet
+import app.orchard.tv.weather.Weather
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.unit.dp
+import app.orchard.tv.apps.*
+import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.Effects
+import app.orchard.tv.ui.control.ControlCenter
+import app.orchard.tv.ui.home.*
+import app.orchard.tv.update.Updates
+import app.orchard.tv.wallpaper.Wallpapers
+import java.io.ByteArrayOutputStream
+import java.time.LocalDateTime
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "zh-w960dp-h540dp-land-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ShotsTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val app: Application = RuntimeEnvironment.getApplication()
+
+    private fun shot(name: String, waitMs: Long = 2500, settle: Long = 0, keys: List<Int> = emptyList(), last: () -> Unit = {}, after: Long = 0, content: @Composable () -> Unit) {
+        lateinit var root: View
+        val c = Robolectric.buildActivity(ComponentActivity::class.java)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            c.setup(); c.get().setContent { root = LocalView.current; content() }; c.windowFocusChanged(true)
+        }
+        val until = System.currentTimeMillis() + settle
+        var t = 0L
+        while (t < waitMs || System.currentTimeMillis() < until) { compose.mainClock.advanceTimeBy(100); t += 100; compose.waitForIdle(); Thread.sleep(20) }
+        for (k in keys) {
+            compose.runOnUiThread { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(a, k)) }
+            repeat(6) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle(); Thread.sleep(20) }
+        }
+        compose.runOnUiThread { last() }
+        repeat((after / 20).toInt()) { compose.mainClock.advanceTimeBy(20); compose.waitForIdle() }
+        val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { root.draw(Canvas(b)) }
+        val s = Bitmap.createScaledBitmap(b, 1120, 630, true)
+        val o = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 82, o)
+        Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(4000).forEachIndexed { i, x -> println("SHOT $name $i $x") }
+        compose.runOnUiThread { c.close() }
+    }
+
+    private fun apps() = listOf(
+        "视频" to SystemTile.Media, "相册" to SystemTile.Photos, "应用商店" to SystemTile.Store, "天气" to SystemTile.Weather, "日历" to SystemTile.Calendar, "设置" to SystemTile.Settings,
+    ).mapIndexed { i, (n, t) -> AppEntry("a.b$i", n, ComponentName("a.b$i", "X"), true, true, TileArtFactory.forSystem(t)) }
+
+    @Composable private fun Home(list: List<AppEntry>, i: Int) = Box(Modifier.fillMaxSize()) {
+        HomeBackground(stageLight(list[i].art.tint, false), null, Rect(68f, 750f, 1852f, 962f), { 0f }, 400f, wallpaper = Wallpapers.AUTO)
+        ShelfClock(LocalDateTime.now(), Modifier.offset(56.dp, 72.dp))
+        AppStage(list, i, 670.dp, 176.dp, 276.dp) { 1f }
+        StatusChips(true, Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 110.dp))
+        Row(Modifier.offset(56.dp, 395.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) { list.take(5).forEachIndexed { k, a -> MiniTile(a, k == i, Modifier.size(147.dp, 83.dp)) } }
+    }
+
+    private fun start() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
+        app.getSharedPreferences("weather", 0).edit().putString("place", "杭州").putString("kind", "PartlyCloudy").putInt("celsius", 5).putBoolean("day", true).putInt("high", 9).putInt("low", 1).putLong("fetched_at", System.currentTimeMillis()).commit()
+        AerialSettings.init(app); Wallpapers.init(app); Updates.init(app); Weather.init(app); AerialSettings.chooseEffects(Effects.Full); AerialSettings.chooseShowStatus(true)
+    }
+
+    @Test fun stage() {
+        start(); val l = apps(); shot("stage", waitMs = 4500, settle = 4500) { Home(l, 2) }
+        val i = mutableStateOf(1); shot("turning", last = { i.value = 2 }, after = 320) { Home(l, i.value) }
+    }
+
+    private val d = KeyEvent.KEYCODE_DPAD_DOWN; private val r = KeyEvent.KEYCODE_DPAD_RIGHT; private val u = KeyEvent.KEYCODE_DPAD_UP; private val left = KeyEvent.KEYCODE_DPAD_LEFT
+    private fun settings(name: String, vararg keys: Int) { start(); val l = apps(); val show = mutableStateOf(false)
+        shot(name, waitMs = 600, last = {}, keys = listOf(0) + keys.toList()) { Home(l, 2)
+            androidx.compose.runtime.LaunchedEffect(Unit) { show.value = true }
+            WallpaperSheet(visible = show.value, onDismiss = {}, hiddenCount = 0, onHiddenApps = {}, onMotion = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {}, homeStatus = HomeStatus.Default, onUpdate = {}) } }
+    @Test fun set1() = settings("set1")
+    @Test fun set2() = settings("set2", d, r, d, d)
+    @Test fun set3() = settings("set3", d, d, r, d, d, r, left, left, r, u)
+    @Test fun set4() = settings("set4", d, d, d, d, d, d)
+    @Test fun set5() = settings("set5", d, d, d, d, r, d, d, d)
+}
