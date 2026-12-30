@@ -15,6 +15,7 @@
   p { margin:0; color:var(--second); font-size:15px; }
   .pick { display:flex; align-items:center; justify-content:center; width:100%; min-height:58px; margin:26px 0 12px; border-radius:16px; background:var(--tint); color:#fff; font-weight:600; font-size:19px; }
   .pick:active { opacity:.8; } .pick.busy { opacity:.45; pointer-events:none; }
+  .pick.second { min-height:52px; margin:18px 0 0; background:var(--card); color:var(--tint); font-size:17px; }
   .pick input { position:absolute; width:1px; height:1px; opacity:0; }
   .pick:focus-within { outline:3px solid var(--label); outline-offset:3px; }
   ul { list-style:none; margin:24px 0 0; padding:0 16px; border-radius:14px; background:var(--card); }
@@ -34,16 +35,17 @@
   <p data-t="lead"></p>
   <label class="pick" id="pick"><span data-t="pick"></span><input id="file" type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.mov" multiple></label>
   <p id="room"></p>
+  <label class="pick second" id="pickApp"><span data-t="app"></span><input id="appFile" type="file" accept=".apk,application/vnd.android.package-archive"></label>
   <ul id="list" hidden aria-live="polite"></ul>
   <a class="more" href="./" data-t="more"></a>
 </main>
 <script>
 const T = {
-  zh: { title:'传到电视', lead:'选好就开始传，传完自动设为壁纸，存在电视里。', pick:'选照片或视频', room:'电视还能放 {n} GB 视频。支持 MP4、MOV，建议 1080p 或 4K 横屏。', more:'更多设置', prep:'正在准备', done:'已设为壁纸', kept:'已存到电视', bad:'没传成功，请重试', big:'电视空间不够', type:'不支持这种文件', codec:'电视读不了这个视频', kids:'请先在电视上退出儿童或长辈模式', gone:'连不上电视，检查手机是否还连着电视的 Wi‑Fi' },
-  en: { title:'Send to the TV', lead:'Sending starts as soon as you choose. The last one becomes the wallpaper and stays on the TV.', pick:'Choose photos or videos', room:'Room for {n} GB of video on the TV. MP4 or MOV, best in landscape at 1080p or 4K.', more:'More settings', prep:'Preparing', done:'Set as wallpaper', kept:'Kept on the TV', bad:'Not sent. Try again', big:'Not enough room on the TV', type:'This kind of file is not supported', codec:'The TV cannot read this video', kids:'Leave Kids or Elders mode on the TV first', gone:'The TV does not answer. Check that the phone is still on its Wi‑Fi' },
-  ru: { title:'Отправить на телевизор', lead:'Отправка начнётся сразу после выбора. Последний файл станет обоями и останется на телевизоре.', pick:'Выбрать фото или видео', room:'На телевизоре есть место для {n} ГБ видео. MP4 или MOV, лучше горизонтальное 1080p или 4K.', more:'Другие настройки', prep:'Подготовка', done:'Установлено как обои', kept:'Сохранено на телевизоре', bad:'Не отправлено. Повторите', big:'На телевизоре мало места', type:'Такой файл не поддерживается', codec:'Телевизор не может прочитать это видео', kids:'Сначала выйдите из детского режима на телевизоре', gone:'Телевизор не отвечает. Проверьте, что телефон подключён к его Wi‑Fi' },
-  uk: { title:'Надіслати на телевізор', lead:'Надсилання почнеться одразу після вибору. Останній файл стане шпалерами й залишиться на телевізорі.', pick:'Вибрати фото або відео', room:'На телевізорі є місце для {n} ГБ відео. MP4 або MOV, краще горизонтальне 1080p або 4K.', more:'Інші налаштування', prep:'Підготовка', done:'Установлено як шпалери', kept:'Збережено на телевізорі', bad:'Не надіслано. Повторіть', big:'На телевізорі мало місця', type:'Такий файл не підтримується', codec:'Телевізор не може прочитати це відео', kids:'Спочатку вийдіть із дитячого режиму на телевізорі', gone:'Телевізор не відповідає. Перевірте, що телефон підключено до його Wi‑Fi' },
-  kk: { title:'Теледидарға жіберу', lead:'Таңдасаңыз, бірден жіберіледі. Соңғысы түсқағаз болып, теледидарда сақталады.', pick:'Фото немесе бейне таңдау', room:'Теледидарда {n} ГБ бейнеге орын бар. MP4 немесе MOV, көлденең 1080p не 4K жақсы.', more:'Басқа параметрлер', prep:'Дайындалуда', done:'Түсқағаз болып орнатылды', kept:'Теледидарда сақталды', bad:'Жіберілмеді. Қайталаңыз', big:'Теледидарда орын жетпейді', type:'Мұндай файлға қолдау жоқ', codec:'Теледидар бұл бейнені оқи алмайды', kids:'Алдымен теледидарда балалар режимінен шығыңыз', gone:'Теледидар жауап бермейді. Телефон оның Wi‑Fi желісіне қосулы екенін тексеріңіз' },
+  zh: { app:'给电视装软件（.apk）', confirm:'到电视上点「安装」', notapp:'这不是安装包，或电视的系统版本太低', noinst:'电视打不开安装页面', title:'传到电视', lead:'选好就开始传，传完自动设为壁纸，存在电视里。', pick:'选照片或视频', room:'电视还能放 {n} GB 视频。支持 MP4、MOV，建议 1080p 或 4K 横屏。', more:'更多设置', prep:'正在准备', done:'已设为壁纸', kept:'已存到电视', bad:'没传成功，请重试', big:'电视空间不够', type:'不支持这种文件', codec:'电视读不了这个视频', kids:'请先在电视上退出儿童或长辈模式', gone:'连不上电视，检查手机是否还连着电视的 Wi‑Fi' },
+  en: { app:'Install an app (.apk)', confirm:'Confirm it on the TV', notapp:'Not an app this TV can install', noinst:'The TV has no installer to open', title:'Send to the TV', lead:'Sending starts as soon as you choose. The last one becomes the wallpaper and stays on the TV.', pick:'Choose photos or videos', room:'Room for {n} GB of video on the TV. MP4 or MOV, best in landscape at 1080p or 4K.', more:'More settings', prep:'Preparing', done:'Set as wallpaper', kept:'Kept on the TV', bad:'Not sent. Try again', big:'Not enough room on the TV', type:'This kind of file is not supported', codec:'The TV cannot read this video', kids:'Leave Kids or Elders mode on the TV first', gone:'The TV does not answer. Check that the phone is still on its Wi‑Fi' },
+  ru: { app:'Установить приложение (.apk)', confirm:'Подтвердите на телевизоре', notapp:'Это не приложение для этого телевизора', noinst:'На телевизоре нет установщика', title:'Отправить на телевизор', lead:'Отправка начнётся сразу после выбора. Последний файл станет обоями и останется на телевизоре.', pick:'Выбрать фото или видео', room:'На телевизоре есть место для {n} ГБ видео. MP4 или MOV, лучше горизонтальное 1080p или 4K.', more:'Другие настройки', prep:'Подготовка', done:'Установлено как обои', kept:'Сохранено на телевизоре', bad:'Не отправлено. Повторите', big:'На телевизоре мало места', type:'Такой файл не поддерживается', codec:'Телевизор не может прочитать это видео', kids:'Сначала выйдите из детского режима на телевизоре', gone:'Телевизор не отвечает. Проверьте, что телефон подключён к его Wi‑Fi' },
+  uk: { app:'Установити програму (.apk)', confirm:'Підтвердьте на телевізорі', notapp:'Це не програма для цього телевізора', noinst:'На телевізорі немає інсталятора', title:'Надіслати на телевізор', lead:'Надсилання почнеться одразу після вибору. Останній файл стане шпалерами й залишиться на телевізорі.', pick:'Вибрати фото або відео', room:'На телевізорі є місце для {n} ГБ відео. MP4 або MOV, краще горизонтальне 1080p або 4K.', more:'Інші налаштування', prep:'Підготовка', done:'Установлено як шпалери', kept:'Збережено на телевізорі', bad:'Не надіслано. Повторіть', big:'На телевізорі мало місця', type:'Такий файл не підтримується', codec:'Телевізор не може прочитати це відео', kids:'Спочатку вийдіть із дитячого режиму на телевізорі', gone:'Телевізор не відповідає. Перевірте, що телефон підключено до його Wi‑Fi' },
+  kk: { app:'Қолданба орнату (.apk)', confirm:'Теледидарда растаңыз', notapp:'Бұл теледидарға арналған қолданба емес', noinst:'Теледидарда орнатқыш жоқ', title:'Теледидарға жіберу', lead:'Таңдасаңыз, бірден жіберіледі. Соңғысы түсқағаз болып, теледидарда сақталады.', pick:'Фото немесе бейне таңдау', room:'Теледидарда {n} ГБ бейнеге орын бар. MP4 немесе MOV, көлденең 1080p не 4K жақсы.', more:'Басқа параметрлер', prep:'Дайындалуда', done:'Түсқағаз болып орнатылды', kept:'Теледидарда сақталды', bad:'Жіберілмеді. Қайталаңыз', big:'Теледидарда орын жетпейді', type:'Мұндай файлға қолдау жоқ', codec:'Теледидар бұл бейнені оқи алмайды', kids:'Алдымен теледидарда балалар режимінен шығыңыз', gone:'Теледидар жауап бермейді. Телефон оның Wi‑Fi желісіне қосулы екенін тексеріңіз' },
 };
 const lang = (navigator.languages || [navigator.language || 'zh']).map(l => l.slice(0, 2)).find(l => T[l]) || 'en';
 const t = T[lang]; document.documentElement.lang = lang;
@@ -55,7 +57,7 @@ async function ask() {
   try {
     const r = await (await fetch('api/room', { cache: 'no-store' })).json();
     room = r.videoRoom; $('room').textContent = r.kidsLocked ? t.kids : t.room.replace('{n}', (room / 1e9).toFixed(1));
-    $('pick').classList.toggle('busy', !!r.kidsLocked);
+    for (const id of ['pick', 'pickApp']) $(id).classList.toggle('busy', !!r.kidsLocked);
   } catch (e) { $('room').textContent = t.gone; }
 }
 ask();
@@ -67,7 +69,7 @@ function row(file) {
   return {
     say(s) { state.textContent = s; },
     at(f) { fill.style.width = f * 100 + '%'; state.textContent = Math.round(f * 100) + '%'; },
-    end(ok, s) { bar.remove(); state.textContent = s; state.className = 'state ' + (ok ? 'good' : 'bad'); if (ok) { if (newest) newest.textContent = t.kept; newest = state; } },
+    end(ok, s) { bar.remove(); state.textContent = s; state.className = 'state ' + (ok ? 'good' : 'bad'); if (ok === true) { if (newest) newest.textContent = t.kept; newest = state; } },
   };
 }
 
@@ -119,6 +121,21 @@ async function send(files) {
   try { lock && lock.release(); } catch (e) { /* Gone already. */ }
   $('pick').classList.remove('busy'); ask();
 }
+/* The TV checks the file and opens its own installer; the owner says yes there. */
+async function sendApp(file) {
+  for (const id of ['pick', 'pickApp']) $(id).classList.add('busy');
+  const r = row(file);
+  try {
+    if (!/\.apk$/i.test(file.name)) r.end(false, t.notapp);
+    else {
+      const a = await post('api/apk?name=' + encodeURIComponent(file.name), file, 'application/octet-stream', r.at);
+      if (a.result === 'ok') r.end(1, t.confirm);
+      else r.end(false, a.kidsLocked ? t.kids : { no_room: t.big, not_app: t.notapp, no_installer: t.noinst }[a.result] || t.bad);
+    }
+  } catch (e) { r.end(false, e.message === 'network' ? t.gone : t.bad); }
+  for (const id of ['pick', 'pickApp']) $(id).classList.remove('busy');
+}
+$('appFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) sendApp(f); };
 $('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) send(f); };
 </script>
 </body>

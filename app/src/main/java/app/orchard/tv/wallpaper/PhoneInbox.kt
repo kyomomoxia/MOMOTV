@@ -17,6 +17,9 @@ object PhoneInbox {
 
     fun forget() { last = null }
 
+    /** Something came that is no picture: the page has nothing to say of it. */
+    fun over() { arriving = null }
+
     fun done(name: String, kept: Boolean) {
         arriving = null
         last = name to kept

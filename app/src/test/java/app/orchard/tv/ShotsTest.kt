@@ -186,7 +186,8 @@ class ShotsTest {
         fun go(ms: Long, sleep: Long = 0) { repeat((ms / 20).toInt()) { compose.mainClock.advanceTimeBy(20); compose.waitForIdle(); if (sleep > 0) Thread.sleep(sleep) } }
         compose.runOnUiThread { c.setup(); c.get().setContent { root = LocalView.current; HomeScreen(vm, { _, _ -> }, {}, {}, {}, {}) }; c.windowFocusChanged(true) }
         go(1500, 40)
-        val pic = android.graphics.BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream(wall))
+        val pic = android.graphics.BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream(wall)).copy(Bitmap.Config.ARGB_8888, true)
+        if (wall == "meadow.jpg") Images.homeShade.let { s -> Canvas(pic).drawBitmap(s, null, android.graphics.Rect(0, 0, pic.width, pic.height), android.graphics.Paint(2)) }
         compose.runOnUiThread { setIn(Wallpapers, "backdrop", pic.asImageBitmap()); setIn(Wallpapers, "frosted", Images.frost(pic).asImageBitmap()) }
         compose.runOnUiThread { set(vm, "network", NetworkStatus(NetKind.Wifi)); set(vm, "apps", apps()); set(vm, "loaded", false) }
         go(100, 10); compose.runOnUiThread { set(vm, "resumed", true); set(vm, "loaded", true) }; go(2500, 20)
@@ -202,12 +203,13 @@ class ShotsTest {
         compose.runOnUiThread { c.close() }
     }
     private val S = SkyChoice.Follow
-    @Test fun sRain() = sky("srain", "tokyo.jpg", 1, S, "Rain", level = 2, first = 9000, frames = 120)
-    @Test fun sSnow() = sky("ssnow", "tokyo.jpg", 2, S, "Snow", first = 9000, frames = 120)
+    @Test fun sRain() = sky("srain", "tokyo.jpg", 1, S, "Rain", level = 2, first = 9000, frames = 100)
+    @Test fun sSnow() = sky("ssnow", "tokyo.jpg", 2, S, "Snow", first = 9000, frames = 100)
     @Test fun sSun() = sky("ssun", "meadow.jpg", 0, S)
-    @Test fun sPart() = sky("spart", "meadow.jpg", 3, S, "PartlyCloudy")
+    @Test fun sPart() = sky("spart", "tokyo.jpg", 3, S, "PartlyCloudy")
     @Test fun sStorm() = sky("sstorm", "tokyo.jpg", 4, S, "Thunder", first = 1700)
     @Test fun sFog() = sky("sfog", "meadow.jpg", 1, S, "Fog")
+    @Test fun sSun2() = sky("ssun2", "tokyo.jpg", 4, S)
     @Test fun sNight() = sky("snight", "car.jpg", 1, S, "Clear", day = false)
     @Test fun sWave() { AerialSettings.init(app); sky("swave", "car.jpg", 1, SkyChoice.Off, first = 60) }
 }

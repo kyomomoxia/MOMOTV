@@ -64,6 +64,22 @@ internal class SkyEngine(
 
     private fun rnd(a: Float, b: Float) = a + (b - a) * random.nextFloat()
 
+    /**
+     * How much light the wallpaper leaves room for: sun and mist over a bright one would wash it
+     * out, and the white clock with it.
+     */
+    private val room: Float = if (scenery == null) 0.8f else {
+        var sum = 0f
+        var n = 0
+        for (y in 4 until scenery.height * 2 / 3 step 12) for (x in 4 until scenery.width step 12) {
+            val c = scenery.getPixel(x, y)
+            sum += (Color.red(c) * 0.3f + Color.green(c) * 0.59f + Color.blue(c) * 0.11f) / 255f
+            n++
+        }
+        val bright = ((if (n == 0) 0.4f else sum / n) - 0.28f) / 0.42f
+        1f - 0.82f * bright.coerceIn(0f, 1f)
+    }
+
     /** Where falling things end at [x]. */
     private fun floor(x: Float): Float = if (shelf != null && x > shelf.left && x < shelf.right) shelf.top - edgeLift(x) else h + 20f * dp
 
@@ -144,21 +160,21 @@ internal class SkyEngine(
 
     // ---- Snow on the shelf, its depth in px along the edge
     private val pile = FloatArray(if (sky == Sky.Snow && shelf != null) PILES + 1 else 0)
-    private val lumps = FloatArray(PILES + 1) { 0.72f + 0.28f * (sin(it * 0.61f) * 0.5f + sin(it * 0.23f + 1f) * 0.5f) }
-    private val pileMax = floatArrayOf(5f, 8f, 11f)[level] * dp
+    private val lumps = FloatArray(PILES + 1) { 0.70f + 0.30f * (sin(it * 0.61f) * 0.45f + sin(it * 0.23f + 1f) * 0.55f) }
+    private val pileMax = floatArrayOf(6f, 10f, 13f)[level] * dp
     private val pilePath = Path()
     private val pilePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     /** Snow does not lie on the shelf's round corners. */
     private fun lies(i: Int): Float {
         val s = shelf ?: return 0f
         val fromEnd = minOf(i, PILES - i) / PILES.toFloat() * s.width()
-        return ((fromEnd - 20f * dp) / (46f * dp)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        return ((fromEnd - 38f * dp) / (52f * dp)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
     }
 
     // ---- Sun and stars
     private val rays = if (sky == Sky.Sun || sky == Sky.SunClouds) arrayOf(SkyBrushes.rays(420, 3), SkyBrushes.rays(420, 8)) else emptyArray()
     private val motes = if (rays.isEmpty()) emptyArray() else Array(22) { floatArrayOf(rnd(0f, 1f) * w, rnd(0f, 0.72f) * h, rnd(1.6f, 6.5f) * dp, rnd(0f, 6.28f), rnd(0.4f, 1f)) }
-    private val stars = if (sky != Sky.Stars) emptyArray() else Array(4) { FloatArray(2 * 26) { i -> if (i % 2 == 0) rnd(0f, 1f) * w else rnd(0f, 1f).let { it * it } * 0.6f * h } }
+    private val stars = if (sky != Sky.Stars) emptyArray() else Array(4) { FloatArray(2 * 26) { i -> if (i % 2 == 0) rnd(0f, 1f) * w else rnd(0f, 1f).let { it * it } * 0.42f * h } }
     private val meteor = if (sky == Sky.Stars) SkyBrushes.meteor(220, 12) else null
     private var meteorIn = 4f
     private var meteorAt = -1f
@@ -171,7 +187,7 @@ internal class SkyEngine(
         Sky.SunClouds -> Array(3) { cloud(it, 3, rnd(0.00f, 0.16f), rnd(0.34f, 0.5f), 0.42f) }
         Sky.Clouds -> Array(6) { cloud(it, 6, rnd(-0.08f, 0.14f), rnd(0.42f, 0.66f), 0.36f) }
         Sky.Storm -> Array(5) { cloud(it, 5, rnd(-0.16f, 0.02f), rnd(0.5f, 0.75f), 0.30f) }
-        Sky.Fog -> Array(6) { cloud(it, 6, rnd(0.22f, 0.62f), rnd(0.8f, 1.25f), 0.42f) }
+        Sky.Fog -> Array(6) { cloud(it, 6, rnd(0.38f, 0.60f), rnd(0.8f, 1.25f), 0.36f) }
         else -> emptyArray()
     }
     private fun cloud(i: Int, n: Int, y: Float, width: Float, a: Float) =
@@ -185,7 +201,7 @@ internal class SkyEngine(
     init {
         repeat(beadMax / 2) { newBead()?.let { b -> b.age = rnd(1f, b.life * 0.6f); beads += b } }
         repeat(dropMax * 2 / 3) { newDrop(first = true)?.let { it.age = 9f; it.look(); drops += it } }
-        for (i in pile.indices) pile[i] = pileMax * 0.45f * lies(i) * lumps[i]
+        for (i in pile.indices) pile[i] = pileMax * 0.7f * lies(i) * lumps[i]
         // As if it had been falling already.
         repeat(20) { step(0.05f) }
     }
@@ -274,9 +290,9 @@ internal class SkyEngine(
                 d.x += d.drift * dt * (d.v / (120f * dp)).coerceAtMost(1f)
                 d.trail += d.v * dt
                 if (d.trail > d.r * 1.5f) {
-                    d.trail = rnd(-6f, 0f) * dp
+                    d.trail = rnd(-22f, 2f) * dp
                     val r = d.r * rnd(0.14f, 0.32f)
-                    if (beads.size < beadMax * 2) beads += Bead(d.x + rnd(-0.22f, 0.22f) * d.r, d.y - d.r * 0.9f, r, random.nextInt(BEAD_KINDS), 0.3f, rnd(4f, 13f))
+                    if (beads.size < beadMax * 2) beads += Bead(d.x + rnd(-0.42f, 0.42f) * d.r, d.y - d.r * 0.9f, r, random.nextInt(BEAD_KINDS), 0.3f, rnd(4f, 13f))
                     d.r -= r * 0.13f
                 }
                 if (d.r < 3.6f * dp) d.runs = false
@@ -375,8 +391,8 @@ internal class SkyEngine(
 
     fun draw(canvas: Canvas) {
         when (sky) {
-            Sky.Sun -> drawSun(canvas, 1f)
-            Sky.SunClouds -> { drawSun(canvas, 0.62f); drawClouds(canvas, WHITE) }
+            Sky.Sun -> drawSun(canvas, room)
+            Sky.SunClouds -> { drawSun(canvas, 0.62f * room); drawClouds(canvas, WHITE) }
             Sky.Stars -> drawStars(canvas)
             Sky.Clouds -> drawClouds(canvas, GREY)
             Sky.Fog -> drawClouds(canvas, MIST)
@@ -404,11 +420,11 @@ internal class SkyEngine(
     private fun drawSun(canvas: Canvas, much: Float) {
         val x = w * 0.80f
         val y = -h * 0.10f
-        val r = h * 1.12f
+        val r = h * 1.02f
         paint.xfermode = LIGHTEN
         paint.colorFilter = WARM
         val breath = 0.88f + 0.12f * sin(time * 0.5f)
-        picture(canvas, glow, x, y, r * 0.95f, r * 0.95f, 0.44f * much * breath)
+        picture(canvas, glow, x, y, r * 0.9f, r * 0.9f, 0.38f * much * breath)
         rays.forEachIndexed { i, b ->
             if (thin && i == 1) return@forEachIndexed
             canvas.save()
@@ -419,7 +435,7 @@ internal class SkyEngine(
         // Dust in the light: brighter nearer the sun.
         for (m in motes) {
             val near = (1.15f - kotlin.math.hypot(m[0] - x, m[1] - y) / (w * 0.75f)).coerceIn(0.12f, 1f)
-            picture(canvas, glow, m[0], m[1], m[2], m[2], (0.30f + 0.30f * sin(time * 0.8f * m[4] + m[3])) * near * much)
+            picture(canvas, glow, m[0], m[1], m[2], m[2], (0.30f + 0.30f * sin(time * 0.8f * m[4] + m[3])) * near * maxOf(much, 0.45f))
         }
         paint.xfermode = null
         paint.colorFilter = null
@@ -448,7 +464,7 @@ internal class SkyEngine(
         clouds.forEachIndexed { i, c ->
             if (thin && i % 2 == 1) return@forEachIndexed
             val height = c[3] * (if (sky == Sky.Fog) 0.34f else 0.42f)
-            picture(canvas, cloudPictures[c[0].toInt()], c[1] + c[3] / 2, c[2] + height / 2, c[3] / 2, height / 2, c[5] * 1.7f)
+            picture(canvas, cloudPictures[c[0].toInt()], c[1] + c[3] / 2, c[2] + height / 2, c[3] / 2, height / 2, c[5] * 1.7f * (if (sky == Sky.Storm) 1f else 0.35f + 0.65f * room))
         }
         paint.colorFilter = null
     }

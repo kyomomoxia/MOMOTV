@@ -5,6 +5,7 @@ import java.io.Closeable
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.IOException
+import java.io.InputStream
 import java.math.BigInteger
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -16,6 +17,8 @@ import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
 
 /**
+ * Shared by the TV app, and the phone app, which reaches the TV over the home network with it.
+ *
  * A small ADB client, for the TV to talk to its own ADB daemon (127.0.0.1:5555). It is what lets
  * MOMOTV be set up without a computer: the grants a home screen needs can only be given by ADB's
  * shell user, and once ADB debugging is on, that shell can be reached from the TV itself. The
@@ -43,6 +46,8 @@ class LocalAdb private constructor(private val socket: Socket) : Closeable {
     private val input = DataInputStream(socket.getInputStream().buffered())
     private val output = socket.getOutputStream()
     private var nextId = 1
+    /** The most the daemon takes in one message: 4 KB on Android 5 and 6, far more since. */
+    private var peerMax = MAX_DATA
 
     private fun send(command: Int, arg0: Int, arg1: Int, data: ByteArray = ByteArray(0)) {
         val header = ByteBuffer.allocate(HEADER).order(ByteOrder.LITTLE_ENDIAN)
@@ -76,7 +81,7 @@ class LocalAdb private constructor(private val socket: Socket) : Closeable {
                 if (offered) throw NotAuthorized("the daemon closed the connection") else throw e
             }
             when (m.command) {
-                CNXN -> return
+                CNXN -> { peerMax = m.arg1.coerceIn(MAX_DATA, MAX_SEND); return }
                 STLS -> throw NeedsPairing()
                 AUTH -> {
                     if (m.arg0 != AUTH_TOKEN) throw IOException("unknown ADB auth type ${m.arg0}")
@@ -96,8 +101,18 @@ class LocalAdb private constructor(private val socket: Socket) : Closeable {
         }
     }
 
-    /** Runs [command] in the daemon's shell and waits for it. */
-    fun shell(command: String): Result {
+    /** Runs [command] in the daemon's shell and waits for it, up to [quietMs] without a word from it. */
+    fun shell(command: String, quietMs: Int = 0): Result {
+        val usual = socket.soTimeout
+        if (quietMs > 0) socket.soTimeout = quietMs
+        try {
+            return run(command)
+        } finally {
+            if (quietMs > 0) runCatching { socket.soTimeout = usual }
+        }
+    }
+
+    private fun run(command: String): Result {
         val local = nextId++
         // The old shell service has no exit code of its own.
         val payload = "shell:$command; echo \"$EXIT\$?\"\u0000".toByteArray()
@@ -123,6 +138,73 @@ class LocalAdb private constructor(private val socket: Socket) : Closeable {
         return Result(text.substring(at + EXIT.length).trim().toIntOrNull() ?: -1, text.substring(0, at).trim())
     }
 
+    /**
+     * Writes [input], [size] bytes, to [path] on the TV over ADB's sync service. [onSent] hears how
+     * many bytes have gone.
+     */
+    fun push(input: InputStream, size: Long, path: String, onSent: (Long) -> Unit = {}) {
+        val local = nextId++
+        send(OPEN, local, 0, "sync:\u0000".toByteArray())
+        var remote = 0
+        val said = ByteArrayOutputStream()
+        // Each message waits for its OKAY; what the daemon says meanwhile is kept.
+        fun settle() {
+            while (true) {
+                val m = read()
+                if (m.arg1 != local) continue
+                when (m.command) {
+                    OKAY -> { remote = m.arg0; return }
+                    WRTE -> { said.write(m.data); send(OKAY, local, m.arg0) }
+                    CLSE -> throw IOException("the TV closed the transfer " + said.toString("UTF-8"))
+                }
+            }
+        }
+        settle()
+        val buffer = ByteArrayOutputStream()
+        fun flush(all: Boolean) {
+            val bytes = buffer.toByteArray()
+            var at = 0
+            while (bytes.size - at >= peerMax || (all && at < bytes.size)) {
+                val n = minOf(peerMax, bytes.size - at)
+                send(WRTE, local, remote, bytes.copyOfRange(at, at + n))
+                settle()
+                at += n
+            }
+            buffer.reset()
+            buffer.write(bytes, at, bytes.size - at)
+        }
+        fun word(name: String, n: Int) = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).put(name.toByteArray()).putInt(n).array()
+        val target = "$path,33188".toByteArray()
+        buffer.write(word("SEND", target.size) + target)
+        val block = ByteArray(SYNC_BLOCK)
+        var sent = 0L
+        while (true) {
+            var n = 0
+            while (n < block.size) { val r = input.read(block, n, block.size - n); if (r < 0) break; n += r }
+            if (n == 0) break
+            buffer.write(word("DATA", n))
+            buffer.write(block, 0, n)
+            flush(all = false)
+            sent += n
+            onSent(sent)
+        }
+        if (size >= 0 && sent != size) throw IOException("read $sent of $size bytes")
+        buffer.write(word("DONE", (System.currentTimeMillis() / 1000).toInt()))
+        flush(all = true)
+        while (said.size() < 8) {
+            val m = read()
+            if (m.arg1 != local) continue
+            when (m.command) {
+                WRTE -> { said.write(m.data); send(OKAY, local, m.arg0) }
+                CLSE -> break
+            }
+        }
+        val answer = said.toByteArray()
+        if (answer.size < 4 || String(answer, 0, 4) != "OKAY") throw IOException("the TV could not keep the file: " + String(answer.drop(8).toByteArray()))
+        send(WRTE, local, remote, word("QUIT", 0))
+        send(CLSE, local, remote)
+    }
+
     override fun close() = runCatching { socket.close() }.let { }
 
     companion object {
@@ -130,6 +212,10 @@ class LocalAdb private constructor(private val socket: Socket) : Closeable {
         private const val VERSION = 0x01000000
         /** What Android 5's daemon takes in one message. */
         private const val MAX_DATA = 4096
+        /** What is sent at once to a daemon that takes more. */
+        private const val MAX_SEND = 128 * 1024
+        /** The sync service's own limit for one block. */
+        private const val SYNC_BLOCK = 64 * 1024
         private const val MAX_INCOMING = 1024 * 1024
         private const val EXIT = "MOMOTV_EXIT="
 

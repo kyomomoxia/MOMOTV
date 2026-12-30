@@ -29,6 +29,7 @@ import android.os.SystemClock
 import app.orchard.tv.system.Diagnostics
 import app.orchard.tv.system.currentNetwork
 import app.orchard.tv.settings.FocusStyle
+import app.orchard.tv.update.SentApp
 import app.orchard.tv.weather.Weather
 import androidx.core.graphics.createBitmap
 import com.google.zxing.BarcodeFormat
@@ -60,6 +61,8 @@ class PhoneServer private constructor(private val context: Context, private val 
     override fun serve(session: IHTTPSession): Response {
         val prefix = "/$token"
         val uri = session.uri
+        // Without the token, only that this is MOMOTV: the phone app looks for TVs with it.
+        if (uri == "/hello") return json(JSONObject().put("app", "MOMOTV").put("version", app.orchard.tv.BuildConfig.VERSION_NAME).put("tv", Build.MODEL.orEmpty()))
         if (!uri.startsWith(prefix)) return text(Response.Status.NOT_FOUND, "Not found")
         val path = uri.removePrefix(prefix).ifEmpty { "/" }
         return runCatching {
@@ -139,6 +142,7 @@ class PhoneServer private constructor(private val context: Context, private val 
                 }
                 session.method == Method.POST && path == "/api/upload" -> upload(session)
                 session.method == Method.POST && path == "/api/videos/send" -> video(session)
+                session.method == Method.POST && path == "/api/apk" -> apk(session)
                 session.method == Method.POST && path == "/api/videos/delete" -> {
                     val removed = ScreensaverVideos.delete(context, form(session)["id"].orEmpty())
                     if (removed) onMain { Wallpapers.videosChanged() }
@@ -511,6 +515,23 @@ class PhoneServer private constructor(private val context: Context, private val 
         }
         // A refused or broken film leaves unread bytes behind; do not read them as the next request.
         return json(state().put("saved", saved)).apply { if (!saved) closeConnection(true) }
+    }
+
+    /** An app sent from the phone: kept, checked and handed to the TV's own installer, which asks on the screen. */
+    private fun apk(session: IHTTPSession): Response {
+        val length = session.headers["content-length"]?.toLongOrNull() ?: 0L
+        val name = session.parameters["name"]?.firstOrNull().orEmpty()
+        val got = SentApp.receive(context, PhoneInbox.watch(session.inputStream, length, name), length)
+        PhoneInbox.over()
+        val opened = got is SentApp.Got.Ready && onMain { SentApp.install(context, got.file) }
+        val answer = when {
+            opened -> "ok"
+            got is SentApp.Got.Ready -> "no_installer"
+            got == SentApp.Got.NoRoom -> "no_room"
+            got == SentApp.Got.NotAnApp -> "not_app"
+            else -> "broken"
+        }
+        return json(JSONObject().put("result", answer).put("name", (got as? SentApp.Got.Ready)?.label.orEmpty())).apply { if (answer != "ok") closeConnection(true) }
     }
 
     // NanoHTTPD writes the whole body to the cache before we see it; keep a stray or hostile

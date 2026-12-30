@@ -4,6 +4,7 @@ permissions: { contents: read }
 jobs:
   shots:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { what: ["testStandardReleaseUnitTest --tests app.orchard.tv.ShotsTest --tests *SkyEngineTest --tests *LocalAdbTest", ":phone:testReleaseUnitTest :phone:assembleRelease"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -11,4 +12,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/cache@v4
         with: { path: ~/.m2/repository/org/robolectric, key: "robolectric-preview", restore-keys: robolectric- }
-      - run: ./gradlew --console=plain --continue testStandardReleaseUnitTest --tests app.orchard.tv.ShotsTest --tests "*SkyEngineTest"
+      - run: case "${{ matrix.what }}" in test*) set -- :app:testStandardReleaseUnitTest --tests app.orchard.tv.ShotsTest --tests '*SkyEngineTest' --tests '*LocalAdbTest';; *) set -- :phone:testReleaseUnitTest :phone:assembleRelease;; esac; ./gradlew --console=plain --continue "$@"

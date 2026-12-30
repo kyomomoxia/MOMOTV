@@ -767,7 +767,11 @@ class MainActivity : ComponentActivity() {
         if (locked) return
         // `... MainActivity report`: what tools/report.sh pastes into an issue. The guard's state
         // names the app in front, so only in the plain dump, which stays on the computer.
-        if (args?.contains("report") == true) {
+        // `... MainActivity phone`: the phone page's address, for the phone app. Only ADB's shell may
+        // ask, which the owner has allowed on the TV's screen.
+        if (args?.contains("phone") == true) {
+            app.orchard.tv.wallpaper.PhoneServer.start(this)?.let { writer.println("MOMOTV_PHONE=" + it.removeSuffix("/send")) }
+        } else if (args?.contains("report") == true) {
             writer.print(Diagnostics.report(this))
         } else {
             writer.println(HomeGuardService.diagnosticState())
