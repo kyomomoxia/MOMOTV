@@ -1,10 +1,15 @@
 {
-  "rev": 9,
+  "rev": 10,
   "categories": [
     {
       "key": "scenery",
       "zh": "风景",
       "en": "Scenery"
+    },
+    {
+      "key": "guofeng",
+      "zh": "国风",
+      "en": "Chinese Style"
     },
     {
       "key": "anime",

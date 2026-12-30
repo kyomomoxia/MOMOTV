@@ -12,11 +12,32 @@
 作者：**刘默KYOMOMO**
 </div>
 
-> **开发中（0.4.0）。** 安装流程还没有在真电视上验证过，暂时不要装到家人每天用的电视上。
+<p align="center"><img src="docs/images/tokyo.jpg" width="100%" alt="MOMOTV 主屏幕，动态壁纸「日式小镇」"></p>
+
+<p align="center"><b><a href="https://github.com/kyomomoxia/MOMOTV/releases/latest">下载安装包</a></b> · <a href="#安装">怎么安装</a> · <a href="#怎么用">怎么用</a> · <a href="#动态壁纸">动态壁纸</a></p>
+
+> 软件还在早期阶段，没有在各品牌电视上逐台测过。装之前可以先看[机型计划](#机型计划)，遇到问题请[告诉我们](https://github.com/kyomomoxia/MOMOTV/issues/new?template=device.yml)。
+
+## 它有什么
+
+- **没有广告，没有推荐位。** 主屏幕上只有你自己的应用。
+- **一眼看到要紧的。** 左边是问候语、大时间、日期和农历、当地天气。
+- **动态壁纸。** 在线挑选，全屏试看，喜欢再设为壁纸；4K 电视自动用 4K 版。
+- **随应用变色。** 选中哪个应用，它就立到时钟旁边，整个画面换成它的颜色。
+- **切换有手感。** 左右移动时图标转身、流光扫过、两边让开，也可以换成弹跳或简洁。
+- **照顾家里人。** 长辈模式只留几个大图标，儿童模式可以限制时间。
+- **在电视上升级。** 控制中心点一下「软件更新」，多条线路自动选快的。
+
+| | |
+|:---:|:---:|
+| <img src="docs/images/follow.jpg" alt="随应用变色"><br>随应用变色 | <img src="docs/images/car.jpg" alt="动态壁纸 红色跑车"><br>动态壁纸 · 红色跑车 |
+| <img src="docs/images/library.jpg" alt="动态壁纸库"><br>动态壁纸库 | <img src="docs/images/settings.jpg" alt="设置页"><br>独立的设置页 |
+
+<sub>画面由程序渲染，应用图标是示例，实际显示你电视上的应用。</sub>
 
 ## 安装
 
-1. 在 [Releases](https://github.com/kyomomoxia/MOMOTV/releases) 下载安装包，拷到 U 盘，插到电视上安装。
+1. 在 [Releases](https://github.com/kyomomoxia/MOMOTV/releases/latest) 下载安装包，拷到 U 盘，插到电视上安装。
    - 先试 `momotv-standard.apk`；电视拒绝安装时换 `momotv-guard.apk`。
 2. 在电视设置里打开 **ADB 调试**。
    - 小米 / 红米：设置 → 关于 → 在「产品型号」上连按确认键 → 返回，设置 → 账号与安全 → ADB 调试。
@@ -24,19 +45,40 @@
 3. 打开 MOMOTV，按 **「一键设为主屏幕（不用电脑）」**，电视询问时选 **「始终允许」→「允许」**。
 4. 完成后可以把 ADB 调试关掉。
 
-### 它是怎么做到不用电脑的
+装过 0.1.0 测试版的要先卸载。0.3.0 起，直接在电视上升级就行。
+
+**不想用了：** 在电视的应用管理里卸载 MOMOTV，按主页键就回到原来的桌面。
+
+<details>
+<summary>为什么不用电脑也能设置</summary>
 
 第三方桌面需要的几项权限，安卓只允许 ADB 授予。MOMOTV 自带一个很小的 ADB 客户端，连接**电视自己**（`127.0.0.1:5555`），只给自己授权，经过你在电视上确认才会执行。全部命令见 [`SetupPlan.kt`](app/src/main/java/app/orchard/tv/setup/SetupPlan.kt)，不停用、不卸载任何系统应用。
 
 还不支持只有「无线调试 + 配对码」的电视。
+</details>
 
-## 动态壁纸库
+## 怎么用
 
-控制中心 → **动态壁纸库**。按分类在线浏览，点开全屏试看，满意再「设为壁纸」。试看不占电视空间，设为壁纸的才会下载保存，随时可以删除。素材要求和添加方法见 [wallpapers](wallpapers)。
+| 想做什么 | 怎么按 |
+|---|---|
+| 打开应用 | 左右选中，按确认键 |
+| 移动、隐藏应用，放进文件夹 | 在应用上长按确认键 |
+| 打开控制中心 | 在第一排按「上」，再按确认键 |
+| 换动态壁纸 | 控制中心 → 动态壁纸库 |
+| 改时钟、天气、图标、特效 | 控制中心 → 桌面设置 |
+| 用手机发照片和视频 | 控制中心 → 桌面设置 → 手机传图和视频，扫码 |
+| 升级 | 控制中心 → 软件更新 |
+| 回到第一排 | 按返回键 |
 
-### 还原
+天气的城市不对，用手机扫码后可以改。电视卡顿时，到 桌面设置 → 声音与流畅度，把「效果」改成「流畅」。
 
-在电视的应用管理里卸载 MOMOTV，按主页键就回到原来的桌面。
+## 动态壁纸
+
+控制中心 → **动态壁纸库**，按分类浏览，点开全屏试看，满意再「设为壁纸」。试看不占电视空间，设为壁纸的才会保存，随时可以删除。库里的新内容会自动出现，不用升级软件。
+
+**想用自己的视频：** 存到手机，在「手机传图和视频」里扫码发到电视，就能设为壁纸。
+
+**想把作品放进库里给大家用：** 看[投稿说明](wallpapers)。只收自己做的，或作者允许自由分发的。
 
 ## 机型计划
 
@@ -58,10 +100,12 @@
 ./gradlew testStandardReleaseUnitTest assembleStandardRelease   # JDK 17、Android SDK 36
 ```
 
-每次推送到 `main`，GitHub Actions 会自动测试并生成安装包。推送 `v0.3.0-test1` 这样的标签会发布测试版，`v0.3.0` 发布正式版（需要先配置签名密钥）。
+每次推送到 `main`，GitHub Actions 会自动测试并生成安装包。推送 `v0.4.0-test1` 这样的标签会发布测试版，`v0.4.0` 发布正式版（需要先配置签名密钥）。
 
 ## 许可
 
 [MIT](LICENSE)，© 2026 刘默KYOMOMO。MOMOTV 在开源项目 [Aerial](https://github.com/pengchujin/aerial-tv)（MIT）的基础上开发，其版权声明保留在 LICENSE 中。Inter 字体使用 [SIL OFL](FONT-LICENSE-OFL.txt)，系统图标用 [Material Symbols](https://github.com/google/material-design-icons)（Apache 2.0），城市表来自 [GeoNames](https://www.geonames.org)（CC BY 4.0），天气来自 [Open-Meteo](https://open-meteo.com)。
+
+动态壁纸里，「枝头歌手」「粉云草原」「花间小溪」取自 [Big Buck Bunny](https://peach.blender.org)，© Blender Foundation，CC BY 3.0，有剪裁。效果图里的「红色跑车」用 Khronos 的 [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets) 模型，「日式小镇」用 Glen Fox 的 [Littlest Tokyo](https://artstation.com/artwork/1AGwX) 模型渲染，均为 CC BY 4.0。每张壁纸的来源见 [index.json](wallpapers/index.json)。
 
 MOMOTV 与 Apple、小米、TCL 等公司无关。航拍影片版权归 Apple，由 Apple 的服务器直接播放；每日图片来自必应。
