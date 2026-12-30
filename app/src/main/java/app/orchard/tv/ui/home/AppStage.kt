@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.orchard.tv.apps.AppEntry
@@ -88,15 +89,19 @@ fun AppStage(
         }
         for (i in (front - 2).coerceAtLeast(0)..(front + 2).coerceAtMost(apps.lastIndex)) key(apps[i].key) {
             val app = apps[i]
-            val place = Modifier.offset(centerX - tileW / 2, centerY - tileH / 2)
+            // The nearest one steps well aside, those after it close up behind.
+            val place = Modifier.offset {
+                val d = i - at.value
+                val away = abs(d)
+                val aside = if (away <= 1f) d * 0.70f else (if (d > 0) 1 else -1) * (0.70f + 0.24f * (away - 1f))
+                IntOffset((centerX - tileW / 2 + tileW * aside).roundToPx(), (centerY - tileH / 2).roundToPx())
+            }
             // Its reflection: only for the one in front, and not on a TV short of GPU.
             if (i == front && !lite) MiniTile(
                 app, false,
                 place.offset(y = tileH * 1.045f).size(tileW, tileH)
                     .graphicsLayer {
-                        val d = i - at.value
-                        translationX = d * size.width * 0.66f
-                        this.alpha = (0.34f * (1f - abs(d) * 2f)).coerceIn(0f, 1f)
+                        this.alpha = (0.34f * (1f - abs(i - at.value) * 2f)).coerceIn(0f, 1f)
                         scaleY = -1f
                         compositingStrategy = CompositingStrategy.Offscreen
                     }
@@ -110,13 +115,10 @@ fun AppStage(
             MiniTile(
                 app, false,
                 place.zIndex(3f - abs(i - front)).size(tileW, tileH).graphicsLayer {
-                    val d = i - at.value
-                    val away = abs(d)
+                    val away = abs(i - at.value)
                     val s = 1f - 0.36f * away.coerceAtMost(1f) - 0.1f * (away - 1f).coerceIn(0f, 1f)
                     scaleX = s
                     scaleY = s
-                    // The nearest one steps well aside, those after it close up behind.
-                    translationX = (if (away <= 1f) d * 0.66f else (if (d > 0) 1 else -1) * (0.66f + 0.24f * (away - 1f))) * size.width
                     transformOrigin = TransformOrigin.Center
                     this.alpha = (1f - 0.45f * away.coerceAtMost(1f) - 0.55f * (away - 1f).coerceAtLeast(0f)).coerceIn(0f, 1f)
                 },
