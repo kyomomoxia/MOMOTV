@@ -88,6 +88,7 @@ import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.ui.components.liquidGlass
+import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Type
@@ -659,7 +660,7 @@ fun HomeScreen(
         when {
             Wallpapers.selectedId == Wallpapers.LIVE -> LiveWallpaper(
                 moving = filmMoves,
-                keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
+                keep = vm.filmFront && (!vm.screensaverVisible || filmSaver) && overlay != Overlay.Motion,
                 cover = filmCover,
                 hold = filmSaver && vm.filmFront,
                 // Control Center, Personalize and an app's menu on Home leave Home sharp (dimmed,
@@ -678,7 +679,7 @@ fun HomeScreen(
             Wallpapers.isVideo() -> key(Wallpapers.selectedId) {
                 VideoWallpaper(
                     moving = filmMoves,
-                    keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
+                    keep = vm.filmFront && (!vm.screensaverVisible || filmSaver) && overlay != Overlay.Motion,
                     hold = filmSaver && vm.filmFront,
                     home = homeVideo,
                     standIn = filmStandsIn,
@@ -1130,6 +1131,14 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
         )
 
+        val motionSet = stringResource(R.string.ml_set)
+        MotionLibrarySheet(
+            visible = overlay is Overlay.Motion,
+            // Home itself is the best view of it.
+            onChosen = { vm.overlay = Overlay.None; vm.notify(motionSet, Glyph.Check) },
+            onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.Motion) },
+        )
+
         WallpaperSheet(
             visible = overlay is Overlay.Wallpaper,
             focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
@@ -1138,6 +1147,7 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.ControlCenter(CcPage.Main, focus = ControlCenterFocus.Personalize) },
             hiddenCount = vm.hiddenApps.size,
             onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
+            onMotion = { vm.overlay = Overlay.Motion },
             // Locking needs nothing; unlocking, the PIN where one is set.
             onHomeLock = { on ->
                 if (on == AerialSettings.homeLocked) Unit

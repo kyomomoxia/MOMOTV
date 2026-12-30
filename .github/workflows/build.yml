@@ -37,6 +37,9 @@ jobs:
           mkdir -p local
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > local/momotv.jks
           printf 'storeFile=momotv.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > local/signing.properties
+      - name: 检查壁纸库
+        run: |
+          python3 tools/wallpaper.py check
       # Robolectric 在测试时从 Maven 下载安卓系统包（MavenArtifactFetcher → ~/.m2），偶尔会失败：
       # 缓存下来，失败时隔一会儿再试。真正的测试失败重试后仍会失败。
       - uses: actions/cache@v4

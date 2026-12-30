@@ -344,4 +344,22 @@
     <string name="setup_fail_guard">Разрешения выданы, но телевизор не запустил Home Guard. Перезагрузите телевизор или разрешите MOMOTV автозапуск.</string>
     <string name="setup_fail_other">Телевизор не принял настройку. Попробуйте настройки ниже.</string>
     <string name="cc_about_author">Автор: 刘默KYOMOMO</string>
+    <string name="ml_title">Библиотека живых обоев</string>
+    <string name="ml_hint">Аниме, питомцы, роботы, пейзажи, спорткары и игры. Просмотр онлайн; место занимают только установленные.</string>
+    <string name="ml_browse">Открыть</string>
+    <string name="ml_subtitle">Нажмите OK для просмотра на весь экран. Просмотр не занимает место на телевизоре.</string>
+    <string name="ml_all">Все</string>
+    <string name="ml_loading">Загрузка…</string>
+    <string name="ml_offline">Библиотека обоев недоступна. Проверьте сеть и повторите.</string>
+    <string name="ml_retry">Повторить</string>
+    <string name="ml_fetching">Загрузка %d%%</string>
+    <string name="ml_size">Загрузка: %s</string>
+    <string name="ml_kept">На телевизоре · %s</string>
+    <string name="ml_use">Установить как обои</string>
+    <string name="ml_setting">Установка…</string>
+    <string name="ml_delete">Удалить с телевизора</string>
+    <string name="ml_failed">Не удалось загрузить. Повторите.</string>
+    <string name="ml_unplayable">Этот телевизор не может это воспроизвести.</string>
+    <string name="ml_no_room">На телевизоре недостаточно места.</string>
+    <string name="ml_set">Живые обои установлены</string>
 </resources>

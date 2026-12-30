@@ -344,4 +344,22 @@
     <string name="setup_fail_guard">Дозволи надано, але телевізор не запустив Home Guard. Перезавантажте телевізор або дозвольте MOMOTV автозапуск.</string>
     <string name="setup_fail_other">Телевізор не прийняв налаштування. Спробуйте налаштування нижче.</string>
     <string name="cc_about_author">Автор: 刘默KYOMOMO</string>
+    <string name="ml_title">Бібліотека живих шпалер</string>
+    <string name="ml_hint">Аніме, улюбленці, роботи, краєвиди, спорткари та ігри. Перегляд онлайн; місце займають лише встановлені.</string>
+    <string name="ml_browse">Відкрити</string>
+    <string name="ml_subtitle">Натисніть OK для перегляду на весь екран. Перегляд не займає місця на телевізорі.</string>
+    <string name="ml_all">Усі</string>
+    <string name="ml_loading">Завантаження…</string>
+    <string name="ml_offline">Бібліотека шпалер недоступна. Перевірте мережу й повторіть.</string>
+    <string name="ml_retry">Повторити</string>
+    <string name="ml_fetching">Завантаження %d%%</string>
+    <string name="ml_size">Завантаження: %s</string>
+    <string name="ml_kept">На телевізорі · %s</string>
+    <string name="ml_use">Встановити як шпалери</string>
+    <string name="ml_setting">Встановлення…</string>
+    <string name="ml_delete">Видалити з телевізора</string>
+    <string name="ml_failed">Не вдалося завантажити. Повторіть.</string>
+    <string name="ml_unplayable">Цей телевізор не може це відтворити.</string>
+    <string name="ml_no_room">На телевізорі недостатньо місця.</string>
+    <string name="ml_set">Живі шпалери встановлено</string>
 </resources>

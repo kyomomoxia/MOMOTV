@@ -9,9 +9,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
 
-data class ScreensaverVideo(val id: String, val name: String, val file: File)
+/** [library]: the item of the wallpaper library (MotionLibrary) it was downloaded from, null for one of the owner's own. */
+data class ScreensaverVideo(val id: String, val name: String, val file: File, val library: String? = null)
 
-/** The owner's local films. No videos are bundled with Aerial or fetched from a third-party host. */
+/** The films kept on the TV: the owner's own, and those they chose to download from the wallpaper library. */
 object ScreensaverVideos {
     /** Under 2^31, so a film never reaches a path that counts bytes in an int. */
     const val MAX_FILE_BYTES = 2_000_000_000L
@@ -31,8 +32,8 @@ object ScreensaverVideos {
         .mapNotNull { dir ->
             runCatching {
                 val file = File(dir, "video.mp4").takeIf { it.isFile && it.length() > 0 } ?: return@runCatching null
-                val name = JSONObject(File(dir, "info.json").readText()).getString("name")
-                ScreensaverVideo(dir.name, name, file)
+                val info = JSONObject(File(dir, "info.json").readText())
+                ScreensaverVideo(dir.name, info.getString("name"), file, info.optString("library").ifEmpty { null })
             }.getOrNull()
         }.sortedBy { it.id }
 
@@ -128,7 +129,7 @@ object ScreensaverVideos {
 
     /** The upload is already on disk and is taken over. Validate it first, and publish a complete directory. */
     @Synchronized
-    fun add(context: Context, upload: File, name: String): ScreensaverVideo? {
+    fun add(context: Context, upload: File, name: String, library: String? = null): ScreensaverVideo? {
         val root = directory(context)
         clearAbandonedImports(root, upload)
         val size = upload.length()
@@ -154,9 +155,9 @@ object ScreensaverVideos {
             // a TV's slow storage. Copy where it cannot move.
             val film = File(staging, "video.mp4")
             if (!upload.renameTo(film)) upload.copyTo(film)
-            File(staging, "info.json").writeText(JSONObject().put("name", title).toString())
+            File(staging, "info.json").writeText(JSONObject().put("name", title).putOpt("library", library).toString())
             check(staging.renameTo(target))
-            ScreensaverVideo(id, title, File(target, "video.mp4"))
+            ScreensaverVideo(id, title, File(target, "video.mp4"), library)
         } catch (e: Exception) {
             Log.w("AerialVideos", "could not store a screensaver video", e)
             null

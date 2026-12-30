@@ -351,4 +351,22 @@
     <string name="setup_fail_guard">权限已经拿到，但电视没有启动桌面守护。请重启电视，或在电视管家里允许 MOMOTV 自启动。</string>
     <string name="setup_fail_other">这台电视没有接受设置。可以试试下面的设置。</string>
     <string name="cc_about_author">作者：刘默KYOMOMO</string>
+    <string name="ml_title">动态壁纸库</string>
+    <string name="ml_hint">动漫、萌宠、机甲、风景、跑车、游戏。在线试看，设为壁纸的才占用电视空间。</string>
+    <string name="ml_browse">浏览</string>
+    <string name="ml_subtitle">按确认键全屏试看，试看不会占用电视空间。</string>
+    <string name="ml_all">全部</string>
+    <string name="ml_loading">正在加载…</string>
+    <string name="ml_offline">连不上壁纸库，请检查网络后再试。</string>
+    <string name="ml_retry">再试一次</string>
+    <string name="ml_fetching">正在加载 %d%%</string>
+    <string name="ml_size">下载 %s</string>
+    <string name="ml_kept">已在电视上 · %s</string>
+    <string name="ml_use">设为壁纸</string>
+    <string name="ml_setting">正在设置…</string>
+    <string name="ml_delete">从电视删除</string>
+    <string name="ml_failed">没有加载出来，请再试一次。</string>
+    <string name="ml_unplayable">这台电视播放不了这一段。</string>
+    <string name="ml_no_room">电视空间不够，放不下这一段。</string>
+    <string name="ml_set">动态壁纸已设好</string>
 </resources>

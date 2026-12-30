@@ -126,6 +126,8 @@ fun WallpaperSheet(
     onDismiss: () -> Unit,
     hiddenCount: Int,
     onHiddenApps: () -> Unit,
+    /** The online library of moving wallpapers. */
+    onMotion: () -> Unit,
     onHomeLock: (on: Boolean) -> Unit,
     onStartScreensaver: () -> Unit,
     onPin: (on: Boolean) -> Unit,
@@ -142,6 +144,7 @@ fun WallpaperSheet(
 ) {
     val context = LocalContext.current
     val hiddenAppsFocus = remember { FocusRequester() }
+    val motionFocus = remember { FocusRequester() }
     var phoneUrl by remember { mutableStateOf<String?>(null) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
 
@@ -163,9 +166,9 @@ fun WallpaperSheet(
 
     // Hidden apps return to this sheet; wait until its entrance has settled before requesting focus.
     LaunchedEffect(visible, focusTarget, settled) {
-        if (!visible || !settled || focusTarget != WallpaperFocus.HiddenApps) return@LaunchedEffect
+        if (!visible || !settled || focusTarget == WallpaperFocus.Default) return@LaunchedEffect
         withFrameNanos { }
-        runCatching { hiddenAppsFocus.requestFocus() }
+        runCatching { (if (focusTarget == WallpaperFocus.Motion) motionFocus else hiddenAppsFocus).requestFocus() }
     }
 
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(220, easing = Motion.EaseOut)), exit = fadeOut(tween(180, easing = Motion.EaseOut)), modifier = Modifier.fillMaxSize()) {
@@ -202,6 +205,11 @@ fun WallpaperSheet(
                 Spacer(Modifier.height(16.dp))
                 SectionTitle(R.string.wp_wallpaper)
                 WallpaperRows(takeFocus && focusTarget == WallpaperFocus.Default)
+                Group { note ->
+                    SettingRow(R.string.ml_title, stringResource(R.string.ml_hint), note, first = true) {
+                        ActionChip(stringResource(R.string.ml_browse), Glyph.ChevronRight, onMotion, focusRequester = motionFocus)
+                    }
+                }
                 // Only for the owner's videos: whether keys stop them. The aerial films always move.
                 if (Wallpapers.isVideo()) Group { note ->
                     Choices(

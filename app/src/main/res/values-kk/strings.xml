@@ -344,4 +344,22 @@
     <string name="setup_fail_guard">Рұқсаттар берілді, бірақ теледидар Home Guard іске қоспады. Теледидарды қайта қосыңыз немесе MOMOTV автоқосылуына рұқсат беріңіз.</string>
     <string name="setup_fail_other">Теледидар баптауды қабылдамады. Төмендегі баптауларды қолданып көріңіз.</string>
     <string name="cc_about_author">Авторы: 刘默KYOMOMO</string>
+    <string name="ml_title">Жанды тұсқағаздар кітапханасы</string>
+    <string name="ml_hint">Аниме, жануарлар, роботтар, табиғат, спорткарлар және ойындар. Онлайн көріңіз; тек орнатылғаны орын алады.</string>
+    <string name="ml_browse">Ашу</string>
+    <string name="ml_subtitle">Толық экранда көру үшін OK басыңыз. Көру теледидарда орын алмайды.</string>
+    <string name="ml_all">Барлығы</string>
+    <string name="ml_loading">Жүктелуде…</string>
+    <string name="ml_offline">Тұсқағаздар кітапханасына қосылу мүмкін емес. Желіні тексеріп, қайталаңыз.</string>
+    <string name="ml_retry">Қайталау</string>
+    <string name="ml_fetching">Жүктелуде %d%%</string>
+    <string name="ml_size">Жүктеу: %s</string>
+    <string name="ml_kept">Теледидарда · %s</string>
+    <string name="ml_use">Тұсқағаз ету</string>
+    <string name="ml_setting">Орнатылуда…</string>
+    <string name="ml_delete">Теледидардан жою</string>
+    <string name="ml_failed">Жүктелмеді. Қайталаңыз.</string>
+    <string name="ml_unplayable">Бұл теледидар мұны ойната алмайды.</string>
+    <string name="ml_no_room">Теледидарда орын жеткіліксіз.</string>
+    <string name="ml_set">Жанды тұсқағаз орнатылды</string>
 </resources>

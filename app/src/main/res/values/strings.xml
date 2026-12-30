@@ -352,4 +352,22 @@
     <string name="setup_fail_guard">Permissions are granted, but the TV did not start Home Guard. Restart the TV, or allow MOMOTV to start by itself in the TV\'s security app.</string>
     <string name="setup_fail_other">This TV did not accept the setup. Try the settings below.</string>
     <string name="cc_about_author">By 刘默KYOMOMO</string>
+    <string name="ml_title">Live Wallpaper Library</string>
+    <string name="ml_hint">Anime, pets, mechs, scenery, sports cars and games. Watch online; only the ones you set take space on the TV.</string>
+    <string name="ml_browse">Browse</string>
+    <string name="ml_subtitle">Press OK to watch one full screen. Watching keeps nothing on the TV.</string>
+    <string name="ml_all">All</string>
+    <string name="ml_loading">Loading…</string>
+    <string name="ml_offline">The wallpaper library cannot be reached. Check the network and try again.</string>
+    <string name="ml_retry">Try Again</string>
+    <string name="ml_fetching">Loading %d%%</string>
+    <string name="ml_size">%s to download</string>
+    <string name="ml_kept">On this TV · %s</string>
+    <string name="ml_use">Set as Wallpaper</string>
+    <string name="ml_setting">Setting…</string>
+    <string name="ml_delete">Delete from TV</string>
+    <string name="ml_failed">It did not load. Try again.</string>
+    <string name="ml_unplayable">This TV cannot play this one.</string>
+    <string name="ml_no_room">Not enough space on the TV for this one.</string>
+    <string name="ml_set">Live wallpaper set</string>
 </resources>

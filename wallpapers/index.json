@@ -1,0 +1,72 @@
+{
+  "categories": [
+    {
+      "key": "scenery",
+      "zh": "风景",
+      "en": "Scenery"
+    },
+    {
+      "key": "anime",
+      "zh": "动漫",
+      "en": "Anime"
+    },
+    {
+      "key": "pets",
+      "zh": "萌宠",
+      "en": "Pets"
+    },
+    {
+      "key": "mecha",
+      "zh": "机甲",
+      "en": "Mechs"
+    },
+    {
+      "key": "cars",
+      "zh": "跑车",
+      "en": "Cars"
+    },
+    {
+      "key": "games",
+      "zh": "游戏",
+      "en": "Games"
+    }
+  ],
+  "items": [
+    {
+      "id": "aurora-lake",
+      "category": "scenery",
+      "zh": "极光雪山",
+      "en": "Aurora Lake",
+      "film": "aurora-lake.mp4",
+      "poster": "aurora-lake.jpg",
+      "bytes": 6655880,
+      "sha256": "5adde7ac4ac41aca74e4b478fb63895d2269b8eec25a9a7bf89fee7f08e995b2",
+      "source": "刘默KYOMOMO·MOMOTV原创",
+      "license": "MIT"
+    },
+    {
+      "id": "neon-drive",
+      "category": "cars",
+      "zh": "霓虹公路",
+      "en": "Neon Drive",
+      "film": "neon-drive.mp4",
+      "poster": "neon-drive.jpg",
+      "bytes": 3379738,
+      "sha256": "6ec22c7cac1c58ac2fe19d1526caab62608a9eeafb71e250379c83ef11a233f7",
+      "source": "刘默KYOMOMO·MOMOTV原创",
+      "license": "MIT"
+    },
+    {
+      "id": "pixel-cat",
+      "category": "games",
+      "zh": "像素雨夜",
+      "en": "Rainy Rooftop",
+      "film": "pixel-cat.mp4",
+      "poster": "pixel-cat.jpg",
+      "bytes": 2109538,
+      "sha256": "cb736301c919426da0782ead9147c2b8533ab8b7ebe12f6e709383553ebebec7",
+      "source": "刘默KYOMOMO·MOMOTV原创",
+      "license": "MIT"
+    }
+  ]
+}
