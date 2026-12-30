@@ -71,7 +71,7 @@ object MotionLibrary {
     internal fun parse(text: String, zh: Boolean): Index {
         val root = JSONObject(text)
         fun JSONObject.name() = optString(if (zh) "zh" else "en").ifBlank { optString("zh") }.trim().take(24)
-        val items = buildList {
+        val items = buildList<Item> {
             val list = root.getJSONArray("items")
             for (i in 0 until list.length()) {
                 val o = list.optJSONObject(i) ?: continue
@@ -86,7 +86,7 @@ object MotionLibrary {
                 ) add(item)
             }
         }
-        val categories = buildList {
+        val categories = buildList<Category> {
             val list = root.getJSONArray("categories")
             for (i in 0 until list.length()) {
                 val o = list.optJSONObject(i) ?: continue
