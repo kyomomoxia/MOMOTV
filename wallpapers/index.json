@@ -1,5 +1,5 @@
 {
-  "rev": 10,
+  "rev": 12,
   "categories": [
     {
       "key": "scenery",
@@ -38,6 +38,36 @@
     }
   ],
   "items": [
+    {
+      "id": "little-tokyo",
+      "category": "anime",
+      "zh": "日式小镇",
+      "en": "Little Tokyo",
+      "film": "little-tokyo.mp4",
+      "poster": "little-tokyo.jpg",
+      "bytes": 4207518,
+      "sha256": "213316997957ca70437e148d8cbe3a7ad910dee51c0f7e694c447f1b263e258b",
+      "posterSha256": "8326d651e48b92591bf3b1e5644c8a686f63feb7b4ff7cdd4e49780d7bd0b38f",
+      "source": "MOMOTV 渲染，模型 Littlest Tokyo，Glen Fox",
+      "license": "CC BY 4.0",
+      "credit": "模型 Littlest Tokyo © Glen Fox · artstation.com/artwork/1AGwX · CC BY 4.0",
+      "ref": "wall-1"
+    },
+    {
+      "id": "red-concept",
+      "category": "cars",
+      "zh": "红色跑车",
+      "en": "Red Concept",
+      "film": "red-concept.mp4",
+      "poster": "red-concept.jpg",
+      "bytes": 3627273,
+      "sha256": "6c6a1f995cd5295333d19a70effc48c7323a8d22d369711d4b48d1e72c573c93",
+      "posterSha256": "f5db01963da3af1f85ff9d2516933ac5276a9d02490870f8f6dd8471ffec7229",
+      "source": "MOMOTV 渲染，模型 Car Concept，Khronos Group",
+      "license": "CC BY 4.0",
+      "credit": "模型 Car Concept © Khronos Group / Eric Chadwick · CC BY 4.0",
+      "ref": "wall-1"
+    },
     {
       "id": "aurora-lake",
       "category": "scenery",
