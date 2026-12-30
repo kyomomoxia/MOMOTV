@@ -40,7 +40,7 @@ def add(a):
     if a.loop_fade:
         # The end fades into the frames before the start: a loop out of a shot that is not one.
         f = a.loop_fade
-        graph = f'[0:v]{fit},split[x][y];[x]trim={f}:{seconds},setpts=PTS-STARTPTS[a];[y]trim=0:{f},setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration={f}:offset={seconds - 2 * f}[v]'
+        graph = f'[0:v]{fit},split[x][y];[x]trim={f}:{seconds},setpts=PTS-STARTPTS[a];[y]trim=0:{f},setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration={f}:offset={seconds - 2 * f},format=yuv420p[v]'
     else: graph = f'[0:v]{fit}[v]'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(a.start), '-t', str(seconds), '-i', a.file, '-filter_complex', graph, '-map', '[v]', '-an',
                     '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-level', '4.1', '-crf', str(a.crf), '-maxrate', '10M', '-bufsize', '14M', '-g', '60',
