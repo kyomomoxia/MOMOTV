@@ -14,4 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "MOMOTV"
 include(":app")
+include(":phone")
 

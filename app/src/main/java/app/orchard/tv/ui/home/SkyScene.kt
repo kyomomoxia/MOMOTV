@@ -71,7 +71,7 @@ fun SkyScene(look: SkyLook?, picture: ImageBitmap?, pictureOf: Any?, plate: Rect
             val engine by produceState<SkyEngine?>(null, shown, w, h, plate, quiet, pictureOf) {
                 value = withContext(Dispatchers.Default) {
                     // A picture that is let go of while it is read: clear drops instead.
-                    val small = if (shown.sky == Sky.Rain || shown.sky == Sky.Storm) runCatching { picture?.asAndroidBitmap()?.let(::smaller) }.getOrNull() else null
+                    val small = runCatching { picture?.asAndroidBitmap()?.let(::smaller) }.getOrNull()
                     SkyEngine(shown.sky, shown.level, w, h, dp, small, plate?.let { RectF(it.left, it.top, it.right, it.bottom) }, quiet?.let { RectF(it.left, it.top, it.right, it.bottom) })
                 }.also { e ->
                     e.edgeLift = { swell.at(it) }

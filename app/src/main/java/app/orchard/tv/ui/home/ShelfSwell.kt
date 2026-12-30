@@ -145,7 +145,7 @@ internal fun DrawScope.drawSwollen(image: ImageBitmap, at: Rect, pad: Float, alp
     drawContext.canvas.nativeCanvas.drawBitmapMesh(image.asAndroidBitmap(), COLS, ROWS, verts, 0, null, 0, meshPaint)
 }
 
-private const val GLINT_COLS = 24
+private const val GLINT_COLS = 48
 private val glintVerts = FloatArray((GLINT_COLS + 1) * 2 * 2)
 
 /** The light along the top of the rise, in the app's own colour: a bright line with a soft glow under it. */
@@ -154,16 +154,31 @@ internal fun DrawScope.drawGlint(glint: Bitmap, plate: Rect, color: Color, alpha
     val a = alpha * swell.up.value.coerceIn(0f, 1f)
     val left = swell.center.value - glint.width / 2f
     val top = plate.top - GLINT_LINE * glint.height
+    val round = GlintCorner.toPx()
     var i = 0
     for (r in 0..1) for (c in 0..GLINT_COLS) {
         val x = left + glint.width.toFloat() * c / GLINT_COLS
-        glintVerts[i++] = x.coerceIn(plate.left, plate.right)
-        glintVerts[i++] = top + r * glint.height - swell.at(x) * much
+        val on = x.coerceIn(plate.left, plate.right)
+        glintVerts[i++] = on
+        glintVerts[i++] = top + r * glint.height - swell.at(on) * much + corner(minOf(on - plate.left, plate.right - on), round)
     }
     meshPaint.alpha = (a * 255f).toInt().coerceIn(0, 255)
     meshPaint.colorFilter = PorterDuffColorFilter(color.toArgb(), PorterDuff.Mode.SRC_IN)
     drawContext.canvas.nativeCanvas.drawBitmapMesh(glint, GLINT_COLS, 1, glintVerts, 0, null, 0, meshPaint)
     meshPaint.colorFilter = null
+}
+
+/** How far the plate's outline has fallen [d] px in from its end: the light goes round the corner with it. */
+private fun corner(d: Float, r: Float): Float = if (d >= r) 0f else r - kotlin.math.sqrt((r * r - (r - d) * (r - d)).coerceAtLeast(0f))
+
+/** The plate's corner, as a circle near enough to its continuous one. */
+private val GlintCorner = 35.dp
+
+/** [tint] as light: at its brightest, half washed out; black shines white. */
+internal fun asLight(tint: Color): Color {
+    val most = maxOf(tint.red, tint.green, tint.blue)
+    if (most < 0.12f) return Color.White
+    return androidx.compose.ui.graphics.lerp(Color(tint.red / most, tint.green / most, tint.blue / most), Color.White, 0.45f)
 }
 
 /** Where in the glint's picture its line is, from the top. */

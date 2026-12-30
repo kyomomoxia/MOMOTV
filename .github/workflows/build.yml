@@ -47,16 +47,17 @@ jobs:
       - name: 单元测试
         run: |
           for i in 1 2 3; do
-            ./gradlew --console=plain testStandardReleaseUnitTest && exit 0
+            ./gradlew --console=plain :app:testStandardReleaseUnitTest :phone:testReleaseUnitTest && exit 0
             [ "$i" = 3 ] || { echo "::warning::第 $i 次测试没通过，30 秒后重试"; sleep 30; }
           done
           exit 1
       - name: 编译
-        run: ./gradlew --console=plain assembleStandardRelease assembleGuardRelease
+        run: ./gradlew --console=plain assembleStandardRelease assembleGuardRelease :phone:assembleRelease
       - name: 整理安装包
         run: |
           mkdir out
           for f in standard guard; do cp app/build/outputs/apk/$f/release/app-$f-release.apk out/momotv-$f.apk; done
+          cp phone/build/outputs/apk/release/phone-release.apk out/momotv-phone.apk
           sed -n 's/.*versionName = "\([0-9.]*\)".*/v\1/p' app/build.gradle.kts > out/version.txt
           (cd out && sha256sum *.apk | tee SHA256SUMS && ls -l)
       - uses: actions/upload-artifact@v4
@@ -121,7 +122,7 @@ jobs:
           git init -q -b dist && git add -A
           git -c user.name="MOMOTV" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "$GITHUB_REF_NAME"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" dist
-          for f in version.txt notes.json momotv-standard.apk momotv-guard.apk; do curl -fsS -m 30 "https://purge.jsdelivr.net/gh/$GH_REPO@dist/$f" > /dev/null || echo "::warning::没能刷新 $f 的缓存"; done
+          for f in version.txt notes.json momotv-standard.apk momotv-guard.apk momotv-phone.apk; do curl -fsS -m 30 "https://purge.jsdelivr.net/gh/$GH_REPO@dist/$f" > /dev/null || echo "::warning::没能刷新 $f 的缓存"; done
       - name: 看看哪些线路能用
         if: ${{ !contains(github.ref_name, '-test') }}
         run: |

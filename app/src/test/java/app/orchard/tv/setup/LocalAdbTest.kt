@@ -85,6 +85,7 @@ class LocalAdbTest {
             while (true) {
                 val open = runCatching { input.msg() }.getOrNull() ?: return
                 if (open.name != "OPEN") continue
+                if (String(open.data).startsWith("sync:")) { sync(s, input, open.a, ++remote); continue }
                 val line = String(open.data).trimEnd('\u0000').removePrefix("shell:")
                 val command = line.substringBeforeLast("; echo")
                 commands += command
@@ -100,6 +101,45 @@ class LocalAdbTest {
                 }
                 s.send("CLSE", remote, open.a)
                 check(input.msg().name == "CLSE")
+            }
+        }
+
+        val files = mutableMapOf<String, ByteArray>()
+
+        /** adbd's sync service, as far as a push goes. */
+        private fun sync(s: Socket, input: DataInputStream, peer: Int, remote: Int) {
+            s.send("OKAY", remote, peer)
+            val got = java.io.ByteArrayOutputStream()
+            fun int(b: ByteArray, at: Int) = ByteBuffer.wrap(b, at, 4).order(ByteOrder.LITTLE_ENDIAN).int
+            var at = 0
+            var path = ""
+            val file = java.io.ByteArrayOutputStream()
+            while (true) {
+                val m = runCatching { input.msg() }.getOrNull() ?: return
+                if (m.name == "CLSE") return
+                if (m.name != "WRTE") continue
+                got.write(m.data)
+                s.send("OKAY", remote, peer)
+                val b = got.toByteArray()
+                while (b.size - at >= 8) {
+                    val word = String(b, at, 4)
+                    val n = int(b, at + 4)
+                    if (word == "SEND" || word == "DATA") {
+                        check(n <= 65536) { "block of $n" }
+                        if (b.size - at < 8 + n) break
+                        if (word == "SEND") path = String(b, at + 8, n) else file.write(b, at + 8, n)
+                        at += 8 + n
+                    } else {
+                        at += 8
+                        if (word == "DONE") {
+                            files[path.substringBefore(',')] = file.toByteArray()
+                            val full = path.contains("full")
+                            val answer = if (full) "FAIL".toByteArray() + byteArrayOf(8, 0, 0, 0) + "no space".toByteArray() else "OKAY".toByteArray() + ByteArray(4)
+                            s.send("WRTE", remote, peer, answer)
+                            check(input.msg().name == "OKAY")
+                        }
+                    }
+                }
             }
         }
 
@@ -151,6 +191,20 @@ class LocalAdbTest {
     @Test fun longOutputArrivesWhole() {
         val long = "x".repeat(6000) + "\n"
         Daemon(run = { long }).use { d -> connect(d).use { assertEquals(6000, it.shell("cat").output.length) } }
+    }
+
+    @Test fun pushesAFileWhole() = Daemon().use { d ->
+        val data = ByteArray(200_003) { (it * 31 + it / 257).toByte() }
+        connect(d).use { adb ->
+            var sent = 0L
+            adb.push(data.inputStream(), data.size.toLong(), "/data/local/tmp/a.apk") { sent = it }
+            assertEquals(data.size.toLong(), sent)
+            assertTrue(d.files["/data/local/tmp/a.apk"].contentEquals(data))
+            // The connection goes on after it.
+            assertTrue(adb.shell("true").ok)
+            val e = assertThrows(java.io.IOException::class.java) { adb.push(data.inputStream(), data.size.toLong(), "/full/a.apk") }
+            assertTrue(e.message!!, e.message!!.contains("no space"))
+        }
     }
 
     @Test fun cancelInTheDialog() = Daemon(Owner.Cancels).use { d ->

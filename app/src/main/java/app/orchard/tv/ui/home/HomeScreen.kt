@@ -55,7 +55,6 @@ import app.orchard.tv.ui.components.frozenDisplay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
@@ -780,7 +779,7 @@ fun HomeScreen(
                 gridGlass = clipGlass,
                 swell = swell,
                 // The app's own colour, washed out as light is.
-                swellLight = risesAt?.let { lerp(apps[it].art.tint, Color.White, 0.5f) } ?: Color.White,
+                swellLight = risesAt?.let { asLight(apps[it].art.tint) } ?: Color.White,
             )
             // The weather outside, on the wallpaper and the shelf's edge.
             val reading = remember(Weather.now, now) {
