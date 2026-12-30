@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.orchard.tv.apps.*
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Effects
+import app.orchard.tv.settings.SkyChoice
 import app.orchard.tv.ui.control.ControlCenter
 import app.orchard.tv.ui.home.*
 import app.orchard.tv.update.Updates
@@ -175,7 +176,7 @@ class ShotsTest {
             val show = androidx.compose.runtime.remember { mutableStateOf(false) }; androidx.compose.runtime.LaunchedEffect(Unit) { show.value = true }
             WallpaperSheet(visible = show.value, onDismiss = {}, hiddenCount = 0, onHiddenApps = {}, onMotion = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {}, homeStatus = HomeStatus.Default, onUpdate = {}) } }
 
-    private fun sky(name: String, wall: String, right: Int, choice: app.orchard.tv.settings.SkyChoice, kind: String = "Clear", day: Boolean = true, level: Int = 1, first: Long = 4000, frames: Int = 0) {
+    private fun sky(name: String, wall: String, right: Int, choice: SkyChoice, kind: String = "Clear", day: Boolean = true, level: Int = 1, first: Long = 4000, frames: Int = 0) {
         start(); AerialSettings.chooseShowStatus(false); AerialSettings.chooseSky(choice)
         app.getSharedPreferences("weather", 0).edit().putString("kind", kind).putBoolean("day", day).putInt("level", level).commit()
         val f = Weather::class.java.getDeclaredField("started"); f.isAccessible = true; f.set(Weather, false); Weather.init(app)
@@ -200,7 +201,7 @@ class ShotsTest {
         for (i in 0 until frames) { if (i == 24 || i == 50) key(r); if (i == 80 || i == 90) key(left); go(60); snap("$name-%03d".format(i), 960, 80) }
         compose.runOnUiThread { c.close() }
     }
-    private val S = app.orchard.tv.settings.SkyChoice.Follow
+    private val S = SkyChoice.Follow
     @Test fun sRain() = sky("srain", "tokyo.jpg", 1, S, "Rain", level = 2, first = 9000, frames = 120)
     @Test fun sSnow() = sky("ssnow", "tokyo.jpg", 2, S, "Snow", first = 9000, frames = 120)
     @Test fun sSun() = sky("ssun", "meadow.jpg", 0, S)
@@ -208,5 +209,5 @@ class ShotsTest {
     @Test fun sStorm() = sky("sstorm", "tokyo.jpg", 4, S, "Thunder", first = 1700)
     @Test fun sFog() = sky("sfog", "meadow.jpg", 1, S, "Fog")
     @Test fun sNight() = sky("snight", "car.jpg", 1, S, "Clear", day = false)
-    @Test fun sWave() { AerialSettings.init(app); sky("swave", "car.jpg", 1, app.orchard.tv.settings.SkyChoice.Off, first = 60) }
+    @Test fun sWave() { AerialSettings.init(app); sky("swave", "car.jpg", 1, SkyChoice.Off, first = 60) }
 }
