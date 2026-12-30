@@ -1,5 +1,13 @@
 > 这是上游 Aerial 的说明。MOMOTV 去掉了 Lite、官网和电脑端安装脚本，相关段落不再适用。
 
+# MOMOTV 新增部分
+
+- `phone/`：安卓手机助手（包名 `app.orchard.phone`）。`Tvs` 扫描局域网找电视（5555 端口、8790 端口的 `/hello`、SSDP 名字）；`TvInstaller` 经 ADB 传包、`pm install`、按 `SetupPlan` 授权；管理页地址由 `dumpsys activity …MainActivity phone` 取得，只有 ADB shell 能问到。
+- `shared/src`：`LocalAdb`、`SetupPlan`，电视端和手机端各自编译同一份源码。
+- `ui/home/ShelfSwell.kt`：玻璃底板的隆起和水波（`drawBitmapMesh` 变形烘焙好的底板）。
+- `ui/home/Sky*.kt`：天气动效。`SkyEngine` 计算和绘制，`SkyBrushes` 预先画好水滴、雪花、光束，`SkyScene` 负责节奏（约 30 帧，跟不上时减半）。
+- `update/SentApp.kt`：手机网页推送来的安装包，交给系统安装器确认。
+
 # Aerial 架构
 
 Android 应用（`app/`），Kotlin + Jetpack Compose（没有用 androidx.tv 和 Material，全部自绘）。包名 `app.orchard.tv`（产品名是 Aerial，包名沿用旧名 Orchard：改包名会让电视把它当成新 App，丢掉户主数据和全部授权），minSdk 21（Android 5.0），targetSdk 34，compileSdk 36。Compose 固定在 1.9.x（BOM 2025.11.01）：1.10 起要求 Android 6.0。比 Android 5.0 新的接口都要按 `Build.VERSION.SDK_INT` 判断，`./gradlew lintStandardRelease` 的 NewApi 检查能找出漏掉的地方。Android 4.0–4.4 的电视用另一个模块 `lite/`（Aerial Lite，原生 View，minSdk 14），见 `docs/LITE.md`。

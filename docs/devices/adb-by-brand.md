@@ -1,4 +1,4 @@
-> 这份说明来自上游 Aerial。文中的安装命令只适用于 Aerial；MOMOTV 打开 ADB 调试后，在电视上按「一键设为主屏幕」即可。
+> 这份说明来自上游 Aerial。文中的安装命令只适用于 Aerial；MOMOTV 打开 ADB 调试后，用手机助手点「一键安装 MOMOTV」，或在电视上打开 MOMOTV 按「一键设为主屏幕」即可。
 
 # 各品牌电视怎么打开 ADB
 

@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "0.6.0",
+      "zh": [
+        "天气动效：下雨时水滴在屏幕上滑落，下雪时雪积在图标上方，还有阳光、星空、雾和雷雨，默认跟随当地天气",
+        "玻璃隆起：选中图标时，玻璃在它上方轻轻隆起，荡开一圈水波",
+        "新的安卓手机助手：一键把 MOMOTV 装到电视并设为主屏幕，也能给电视装别的软件、管理桌面",
+        "手机扫码页可以给电视推送安装包，iPhone 也能用"
+      ],
+      "en": [
+        "Weather effects: drops run down the screen in the rain, snow settles above the apps, and there is sun, stars, mist and thunder, as it is outside",
+        "The glass rises over the app in focus and a ripple runs out from it",
+        "A new Android phone app: installs MOMOTV on the TV and makes it the home screen, installs other apps, and manages the TV",
+        "The page a phone opens by code can send an app to the TV, from an iPhone too"
+      ]
+    },
+    {
       "v": "0.5.0",
       "zh": [
         "手机扫码传照片和视频，不用和电视在同一个网络：电视自己开热点给手机连，不经过互联网",
