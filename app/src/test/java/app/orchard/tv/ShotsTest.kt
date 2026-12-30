@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asImageBitmap
 import app.orchard.tv.system.HomeStatus
+import app.orchard.tv.system.NetKind
+import app.orchard.tv.system.NetworkStatus
+import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.weather.Weather
 import androidx.activity.ComponentActivity
@@ -140,10 +143,10 @@ class ShotsTest {
         go(1500, 40)
         wall?.let { w ->
             val pic = android.graphics.BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream(w))
-            val frost = app.orchard.tv.wallpaper.Images.frost(pic)
+            val frost = Images.frost(pic)
             compose.runOnUiThread { setIn(Wallpapers, "backdrop", pic.asImageBitmap()); setIn(Wallpapers, "frosted", frost.asImageBitmap()) }
         }
-        compose.runOnUiThread { set(vm, "network", app.orchard.tv.system.NetworkStatus(app.orchard.tv.system.NetKind.Wifi)); set(vm, "apps", apps()); set(vm, "loaded", false) }
+        compose.runOnUiThread { set(vm, "network", NetworkStatus(NetKind.Wifi)); set(vm, "apps", apps()); set(vm, "loaded", false) }
         go(100, 10); compose.runOnUiThread { set(vm, "resumed", true); set(vm, "loaded", true) }; go(2500, 20)
         fun key(k: Int) = compose.runOnUiThread { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(a, k)) }
         repeat(right) { key(r); go(500, 10) }; go(700, 20)
