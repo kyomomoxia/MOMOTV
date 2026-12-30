@@ -94,6 +94,8 @@ class PhoneServer private constructor(private val context: Context, private val 
                     if (can) onMain { Restricted.start(); KidsWatch.poke() }
                     json(state().put("saved", can))
                 }
+                path == "/send" -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", asset("web/send.html"))
+                path == "/api/room" -> json(JSONObject().put("videoRoom", ScreensaverVideos.room(context)).put("kidsLocked", Restricted.active))
                 path == "/api/state" -> json(state())
                 path == "/api/diagnostics" -> text(Response.Status.OK, Diagnostics.report(context))
                 path.startsWith("/thumb/") -> thumb(path.removePrefix("/thumb/"))
@@ -246,7 +248,9 @@ class PhoneServer private constructor(private val context: Context, private val 
         }
     }
 
-    private fun page(): String = context.assets.open("web/index.html").bufferedReader().use { it.readText() }
+    private fun page(): String = asset("web/index.html")
+
+    private fun asset(name: String): String = context.assets.open(name).bufferedReader().use { it.readText() }
         .replace("{{DEVICE}}", escapeHtml(Build.MODEL.replace("_", " ")))
 
     private fun state(): JSONObject {
@@ -485,6 +489,7 @@ class PhoneServer private constructor(private val context: Context, private val 
                 if (id != null) added++
             }
         }
+        PhoneInbox.done("", added > 0)
         return json(state().put("added", added))
     }
 
@@ -496,8 +501,14 @@ class PhoneServer private constructor(private val context: Context, private val 
     private fun video(session: IHTTPSession): Response {
         val length = session.headers["content-length"]?.toLongOrNull() ?: 0L
         val name = session.parameters["name"]?.firstOrNull().orEmpty()
-        val saved = ScreensaverVideos.receive(context, session.inputStream, length, name) != null
-        if (saved) onMain { Wallpapers.videosChanged() }
+        val video = ScreensaverVideos.receive(context, PhoneInbox.watch(session.inputStream, length, name), length, name)
+        PhoneInbox.done(name, video != null)
+        val saved = video != null
+        // From the send page a film is the wallpaper at once, as a photo is.
+        if (video != null) onMain {
+            Wallpapers.videosChanged()
+            if (session.parameters["use"]?.firstOrNull() == "1") Wallpapers.select(Wallpapers.VIDEO_PREFIX + video.id)
+        }
         // A refused or broken film leaves unread bytes behind; do not read them as the next request.
         return json(state().put("saved", saved)).apply { if (!saved) closeConnection(true) }
     }
@@ -677,10 +688,11 @@ class PhoneServer private constructor(private val context: Context, private val 
 
         /** The address to put in the QR code, listening first if need be, or null offline. */
         fun start(context: Context): String? {
-            val ip = lanAddress(context) ?: return null
-            val server = listen(context) ?: return null
-            return "http://$ip:$PORT/${server.token}/"
+            return at(context, lanAddress(context) ?: return null)
         }
+
+        /** The page for sending photos and videos, at the TV's address [ip]; it leads on to the whole page. */
+        fun at(context: Context, ip: String): String? = listen(context)?.let { "http://$ip:$PORT/${it.token}/send" }
 
         /**
          * Kept from one start to the next, so the address can be bookmarked on a computer and the

@@ -2,6 +2,8 @@ package app.orchard.tv.ui.wallpaper
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
@@ -43,6 +45,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
@@ -72,6 +75,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,6 +105,8 @@ import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.wallpaper.PhoneHotspot
+import app.orchard.tv.wallpaper.PhoneInbox
 import app.orchard.tv.wallpaper.PhoneServer
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.AerialQuality
@@ -475,7 +481,7 @@ fun WallpaperSheet(
                     }
                 }
             }
-            Page.Phone -> PhoneCard(phoneUrl, qr)
+            Page.Phone -> PhonePage(phoneUrl, qr, entry)
             Page.About -> {
                 Group(stringResource(R.string.cc_about_version, Updates.current) + " · " + BuildConfig.FLAVOR + " · " + stringResource(R.string.cc_about_author)) { note ->
                     val latest = Updates.available
@@ -537,14 +543,13 @@ fun WallpaperSheet(
                         item, chosen = page == item, focusRequester = items.getValue(item),
                         modifier = Modifier.focusProperties {
                             left = FocusRequester.Cancel
-                            // The phone page has nothing to go to.
-                            right = if (item == Page.Phone) FocusRequester.Cancel else into
+                            right = into
                             if (index == 0) up = FocusRequester.Cancel
                             if (index == Page.entries.lastIndex) down = FocusRequester.Cancel
                         },
                         dot = item == Page.About && Updates.available != null,
                         onFocused = { page = item },
-                    ) { if (item != Page.Phone) runCatching { into.requestFocus() } }
+                    ) { runCatching { into.requestFocus() } }
                     Spacer(Modifier.height(6.dp))
                 }
             }
@@ -1021,32 +1026,166 @@ private fun ScreensaverChoice(onStart: () -> Unit, onFocusMode: (ScreensaverMode
     }
 }
 
-/** The phone's side of the settings: the code to scan, and what can be done there. */
+/**
+ * Sending photos and videos from a phone: over the network both are on, or, for a phone that is on
+ * another one or on none, over a Wi-Fi the TV opens itself ([PhoneHotspot]) while this page is up.
+ */
 @Composable
-private fun PhoneCard(url: String?, qr: ImageBitmap?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(224.dp).smoothBackground(Color.White, 20.dp).padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (qr != null) {
-                Image(qr, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize())
-            } else {
-                GlyphIcon(Glyph.Offline, Color.Black.copy(alpha = 0.35f), 40.dp)
-            }
-        }
-        Spacer(Modifier.width(30.dp))
+private fun PhonePage(url: String?, qr: ImageBitmap?, entry: FocusRequester) {
+    val context = LocalContext.current
+    var own by remember { mutableStateOf(false) }
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) PhoneHotspot.start(context) else PhoneHotspot.refused()
+    }
+    fun open() {
+        val permission = PhoneHotspot.permission
+        if (permission == null || PhoneHotspot.allowed(context)) PhoneHotspot.start(context)
+        else runCatching { allow.launch(permission) }.onFailure { PhoneHotspot.refused() }
+    }
+    DisposableEffect(Unit) {
+        PhoneInbox.forget()
+        onDispose { PhoneHotspot.stop() }
+    }
+    Group { note ->
+        Choices(
+            R.string.ph_way, null, note,
+            listOf(false to R.string.ph_way_same, true to R.string.ph_way_own), own,
+            { if (it != own) { own = it; if (it) open() else PhoneHotspot.stop() } }, first = true, entry = entry,
+            hintOf = { stringResource(if (it) R.string.ph_way_own_hint else R.string.ph_way_same_hint) },
+        )
+    }
+    Spacer(Modifier.height(4.dp))
+    if (!own) Row(verticalAlignment = Alignment.CenterVertically) {
+        CodeCard(qr, 200.dp)
+        Spacer(Modifier.width(28.dp))
         Column(Modifier.weight(1f)) {
             BasicText(stringResource(R.string.wp_phone_title), style = Type.Title)
-            Spacer(Modifier.height(10.dp))
-            BasicText(stringResource(if (url != null) R.string.wp_phone_body else R.string.wp_phone_offline), style = Type.Body.copy(color = Palette.SecondaryLabel, lineHeight = 22.sp))
+            Spacer(Modifier.height(8.dp))
+            BasicText(stringResource(if (url != null) R.string.wp_phone_body else R.string.wp_phone_offline), style = Type.Body.copy(color = Palette.SecondaryLabel, lineHeight = 21.sp))
             if (url != null) {
-                Spacer(Modifier.height(10.dp))
-                BasicText(stringResource(R.string.wp_phone_video), style = Type.Body.copy(color = Palette.SecondaryLabel, lineHeight = 22.sp))
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 // The whole address, token and all, to type into a computer's browser.
                 BasicText(url.removePrefix("http://"), style = Type.Body)
             }
+        }
+    } else when (val state = PhoneHotspot.state) {
+        is PhoneHotspot.State.On -> HotspotCodes(state)
+        is PhoneHotspot.State.Failed -> HotspotFailed(state.why) {
+            // The button goes as it opens: focus must not go with it.
+            runCatching { entry.requestFocus() }
+            PhoneHotspot.stop()
+            open()
+        }
+        else -> BasicText(stringResource(R.string.ph_starting), style = Type.Title, modifier = Modifier.padding(start = 4.dp, top = 24.dp))
+    }
+    Spacer(Modifier.height(14.dp))
+    val arriving = PhoneInbox.arriving
+    val last = PhoneInbox.last
+    when {
+        arriving != null -> {
+            BasicText(stringResource(R.string.ph_arriving, arriving.name, (arriving.fraction * 100).roundToInt()), style = Type.Body, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Palette.Fill)) {
+                Box(Modifier.fillMaxWidth(arriving.fraction).fillMaxHeight().background(Palette.Blue))
+            }
+        }
+        last != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+            GlyphIcon(if (last.second) Glyph.Check else Glyph.Info, if (last.second) Palette.Green else Palette.Orange, 18.dp)
+            Spacer(Modifier.width(8.dp))
+            BasicText(stringResource(if (last.second) R.string.ph_kept else R.string.ph_not_kept), style = Type.Body)
+        }
+    }
+}
+
+/** The two codes, in the order they are scanned. */
+@Composable
+private fun HotspotCodes(on: PhoneHotspot.State.On) {
+    val codes by produceState<Pair<ImageBitmap, ImageBitmap>?>(null, on) {
+        value = withContext(Dispatchers.Default) {
+            PhoneServer.qr(PhoneHotspot.wifiCode(on.ssid, on.password)).asImageBitmap() to PhoneServer.qr(on.address).asImageBitmap()
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+        Column(Modifier.weight(1f)) {
+            Step(1, stringResource(R.string.ph_step_join))
+            CodeCard(codes?.first, 158.dp)
+            Spacer(Modifier.height(9.dp))
+            BasicText(stringResource(R.string.ph_network, on.ssid), style = Type.Callout, maxLines = 1)
+            BasicText(stringResource(R.string.ph_password, on.password), style = Type.Callout, maxLines = 1)
+        }
+        Column(Modifier.weight(1f)) {
+            Step(2, stringResource(R.string.ph_step_open))
+            CodeCard(codes?.second, 158.dp)
+            Spacer(Modifier.height(9.dp))
+            BasicText(on.address.removePrefix("http://"), style = Type.Callout, maxLines = 1)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    BasicText(stringResource(R.string.ph_no_internet), style = Type.Callout.copy(color = Palette.Orange, lineHeight = 18.sp))
+}
+
+@Composable
+private fun Step(number: Int, text: String) {
+    Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(Palette.Blue), contentAlignment = Alignment.Center) {
+            BasicText(number.toString(), style = Type.Body)
+        }
+        Spacer(Modifier.width(9.dp))
+        BasicText(text, style = Type.Headline, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HotspotFailed(why: PhoneHotspot.Why, retry: () -> Unit) {
+    val context = LocalContext.current
+    val list = LocalPageList.current
+    BasicText(
+        stringResource(
+            when (why) {
+                PhoneHotspot.Why.Permission -> R.string.ph_failed_permission
+                PhoneHotspot.Why.WifiOff -> R.string.ph_failed_wifi
+                PhoneHotspot.Why.Location -> R.string.ph_failed_location
+                PhoneHotspot.Why.Unsupported -> R.string.ph_failed_unsupported
+            },
+        ),
+        style = Type.Body.copy(lineHeight = 22.sp), modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+    )
+    Spacer(Modifier.height(14.dp))
+    val settings = when (why) {
+        PhoneHotspot.Why.Permission -> android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        PhoneHotspot.Why.WifiOff, PhoneHotspot.Why.Unsupported -> android.provider.Settings.ACTION_WIFI_SETTINGS
+        PhoneHotspot.Why.Location -> android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PhoneButton(stringResource(R.string.ph_retry), Modifier.focusProperties { left = list }) { retry() }
+        PhoneButton(stringResource(R.string.ph_settings), Modifier) {
+            val intent = android.content.Intent(settings).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (why == PhoneHotspot.Why.Permission) intent.data = android.net.Uri.fromParts("package", context.packageName, null)
+            runCatching { context.startActivity(intent) }
+        }
+    }
+}
+
+@Composable
+private fun PhoneButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Pressable(onClick = onClick, focusedScale = 1.06f, modifier = modifier) { state ->
+        val bg by animateColorAsState(if (state.focused) Palette.Focus else Palette.FillStrong, tween(140, easing = Motion.EaseOut), label = "phone-button")
+        Row(Modifier.clip(RoundedCornerShape(50)).drawBehind { drawRect(bg) }.height(42.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(label, style = Type.Body.copy(color = if (state.focused) Palette.OnFocus else Palette.Label))
+        }
+    }
+}
+
+@Composable
+private fun CodeCard(qr: ImageBitmap?, size: Dp) {
+    Box(
+        Modifier.size(size).smoothBackground(Color.White, 16.dp).padding(13.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (qr != null) {
+            Image(qr, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize())
+        } else {
+            GlyphIcon(Glyph.Offline, Color.Black.copy(alpha = 0.35f), 40.dp)
         }
     }
 }
