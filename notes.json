@@ -1,0 +1,86 @@
+{
+  "releases": [
+    {
+      "v": "0.6.0",
+      "zh": [
+        "天气动效：下雨时水滴在屏幕上滑落，下雪时雪积在图标上方，还有阳光、星空、雾和雷雨，默认跟随当地天气",
+        "玻璃隆起：选中图标时，玻璃在它上方轻轻隆起，荡开一圈水波",
+        "新的安卓手机助手：一键把 MOMOTV 装到电视并设为主屏幕，也能给电视装别的软件、管理桌面",
+        "手机扫码页可以给电视推送安装包，iPhone 也能用"
+      ],
+      "en": [
+        "Weather effects: drops run down the screen in the rain, snow settles above the apps, and there is sun, stars, mist and thunder, as it is outside",
+        "The glass rises over the app in focus and a ripple runs out from it",
+        "A new Android phone app: installs MOMOTV on the TV and makes it the home screen, installs other apps, and manages the TV",
+        "The page a phone opens by code can send an app to the TV, from an iPhone too"
+      ]
+    },
+    {
+      "v": "0.5.0",
+      "zh": [
+        "手机扫码传照片和视频，不用和电视在同一个网络：电视自己开热点给手机连，不经过互联网",
+        "新的手机传送页：选好就传，传完自动设为壁纸，存在电视里",
+        "电视上显示接收进度"
+      ],
+      "en": [
+        "Send photos and videos from a phone that is not on the TV's network: the TV opens a hotspot of its own, nothing goes through the internet",
+        "A new sending page: choose, and what arrives becomes the wallpaper and stays on the TV",
+        "The TV shows how far a file has come"
+      ]
+    },
+    {
+      "v": "0.4.0",
+      "zh": [
+        "左侧信息区：问候语、大时间、日期和农历、天气高低温",
+        "全新的独立设置页：左边选分类，右边改设置",
+        "左右切换特效：流光、弹跳、简洁三种可选",
+        "图标按更高分辨率绘制，大图标不再发虚",
+        "右上角可显示网速和可用内存，选中的应用会浮出名称",
+        "动态壁纸库新增萌宠、动漫内容，之后新增的会自动出现",
+        "软件更新没装上时，用醒目的文字说明原因和办法"
+      ],
+      "en": [
+        "A greeting, large time, date and today's weather on the left",
+        "Settings are a page of their own, with a list on the left",
+        "Switching effects: light, bounce or calm",
+        "App artwork is drawn at a higher resolution",
+        "Network speed and free memory at the top right; the selected app's name over the shelf",
+        "More live wallpapers, and new ones appear by themselves",
+        "When an update cannot be installed, the reason is shown clearly"
+      ]
+    },
+    {
+      "v": "0.3.0",
+      "zh": [
+        "软件更新：控制中心 → 软件更新，可以手动检查，多条线路自动选最快的",
+        "新壁纸「随应用变色」：选中的应用立在时钟旁边，背景跟着变色",
+        "控制中心重新设计，动态壁纸一步就能打开",
+        "改用固定签名，以后可以直接覆盖升级"
+      ],
+      "en": [
+        "Software update in Control Center, over several download routes",
+        "New wallpaper: the selected app on a stage, in light of its own colour",
+        "Control Center redesigned, with live wallpapers one press away",
+        "A permanent signature: later versions install over this one"
+      ]
+    },
+    {
+      "v": "0.2.0",
+      "zh": [
+        "动态壁纸库：在线试看，设为壁纸的才占用电视空间"
+      ],
+      "en": [
+        "Live wallpaper library: watch online, keep only what you set"
+      ]
+    },
+    {
+      "v": "0.1.0",
+      "zh": [
+        "第一个测试版：不用电脑，一键设为主屏幕"
+      ],
+      "en": [
+        "First test version: one-press setup without a computer"
+      ]
+    }
+  ]
+}
