@@ -48,7 +48,16 @@ object MotionLibrary {
         val posterSha256: String,
         /** Who made it, where its licence asks for that to be shown. */
         val credit: String?,
+        /**
+         * The branch its files are on. jsDelivr, the way that works best from China, serves nothing of a
+         * branch over 50 MB, so the films are spread over several (wallpapers/README.md).
+         */
+        val ref: String = Mirrors.MAIN,
+        /** The same film in 4K, for a TV that plays it. */
+        val uhd: Film? = null,
     )
+
+    class Film(val name: String, val bytes: Long, val sha256: String)
 
     /** [rev] goes up with every change: mirrors can be hours behind each other. */
     class Index(val categories: List<Category>, val items: List<Item>, val rev: Int = 0)
@@ -57,6 +66,7 @@ object MotionLibrary {
     private val FILM = Regex("[a-z0-9][a-z0-9-]{0,60}\\.mp4")
     private val POSTER = Regex("[a-z0-9][a-z0-9-]{0,60}\\.jpg")
     private val SHA = Regex("[0-9a-f]{64}")
+    private val REF = Regex("wall-[0-9]{1,3}")
 
     /**
      * Reads the list. An entry with anything unexpected in it is left out rather than failing the
@@ -74,9 +84,13 @@ object MotionLibrary {
                     film = o.optString("film"), poster = o.optString("poster"),
                     bytes = o.optLong("bytes"), sha256 = o.optString("sha256"), posterSha256 = o.optString("posterSha256"),
                     credit = o.optString("credit").trim().take(80).ifEmpty { null },
+                    ref = o.optString("ref").ifEmpty { Mirrors.MAIN },
+                    uhd = o.optJSONObject("uhd")?.let { Film(it.optString("film"), it.optLong("bytes"), it.optString("sha256")) }
+                        ?.takeIf { FILM.matches(it.name) && SHA.matches(it.sha256) && it.bytes in 1..MAX_FILM_BYTES },
                 )
                 if (ID.matches(item.id) && FILM.matches(item.film) && POSTER.matches(item.poster) && SHA.matches(item.sha256) && SHA.matches(item.posterSha256) &&
-                    item.bytes in 1..MAX_FILM_BYTES && item.name.isNotEmpty() && none { it.id == item.id }
+                    item.bytes in 1..MAX_FILM_BYTES && item.name.isNotEmpty() && none { it.id == item.id } &&
+                    (item.ref == Mirrors.MAIN || REF.matches(item.ref))
                 ) add(item)
             }
         }
@@ -114,7 +128,7 @@ object MotionLibrary {
     suspend fun poster(context: Context, item: Item): Bitmap? {
         posters.get(item.poster)?.let { return it }
         return withContext(Dispatchers.IO) {
-            fromAny(item.poster) { url ->
+            fromAny(item.ref, item.poster) { url ->
                 val data = Mirrors.bytes(context, url, MAX_POSTER_BYTES)
                 if (hex(MessageDigest.getInstance("SHA-256").digest(data)) != item.posterSha256) throw IOException("not the picture listed")
                 BitmapFactory.decodeByteArray(data, 0, data.size) ?: throw IOException("not a picture")
@@ -135,19 +149,25 @@ object MotionLibrary {
      * the very film the list names.
      */
     suspend fun fetch(context: Context, item: Item, onProgress: (Float) -> Unit): File? = withContext(Dispatchers.IO) {
+        val hd = Film(item.film, item.bytes, item.sha256)
+        val uhd = item.uhd?.takeIf { AerialQuality.Uhd in AerialFormats.supported(context) }
+        (if (uhd != null) fetch(context, item, uhd, onProgress) else null) ?: fetch(context, item, hd, onProgress)
+    }
+
+    private suspend fun fetch(context: Context, item: Item, film: Film, onProgress: (Float) -> Unit): File? {
         val dir = directory(context)
         // One at a time: looking through the library must not fill the TV.
-        dir.listFiles()?.forEach { if (it.name != item.film) it.delete() }
-        val file = File(dir, item.film)
-        if (file.length() == item.bytes) return@withContext file
+        dir.listFiles()?.forEach { if (it.name != film.name) it.delete() }
+        val file = File(dir, film.name)
+        if (file.length() == film.bytes) return file
         dir.mkdirs()
-        if (dir.usableSpace < item.bytes + 32L * 1024 * 1024) {
+        if (dir.usableSpace < film.bytes + 32L * 1024 * 1024) {
             Log.w(TAG, "no room to try ${item.id}")
-            return@withContext null
+            return null
         }
-        val part = File(dir, item.film + ".part")
+        val part = File(dir, film.name + ".part")
         try {
-            fromAny(item.film) { url ->
+            return fromAny(item.ref, film.name) { url ->
                 val digest = MessageDigest.getInstance("SHA-256")
                 var done = 0L
                 part.outputStream().use { out ->
@@ -158,15 +178,15 @@ object MotionLibrary {
                             val n = input.read(buffer)
                             if (n < 0) break
                             done += n
-                            if (done > item.bytes) throw IOException("longer than listed")
+                            if (done > film.bytes) throw IOException("longer than listed")
                             out.write(buffer, 0, n)
                             digest.update(buffer, 0, n)
-                            onProgress(done.toFloat() / item.bytes)
+                            onProgress(done.toFloat() / film.bytes)
                         }
                     }
                 }
                 val sum = hex(digest.digest())
-                if (done != item.bytes || sum != item.sha256) throw IOException("not the film listed ($done bytes)")
+                if (done != film.bytes || sum != film.sha256) throw IOException("not the film listed ($done bytes)")
                 if (!part.renameTo(file)) throw IOException("could not keep the film")
                 file
             }
@@ -202,9 +222,9 @@ object MotionLibrary {
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
     /** One mirror after the other, the quickest to have answered first. */
-    private suspend fun <T : Any> fromAny(name: String, read: suspend (String) -> T): T? {
+    private suspend fun <T : Any> fromAny(ref: String, name: String, read: suspend (String) -> T): T? {
         for (mirror in Mirrors.ordered()) {
-            val url = mirror.url(Mirrors.MAIN, FOLDER + name) ?: continue
+            val url = mirror.url(ref, FOLDER + name) ?: continue
             try {
                 return read(url)
             } catch (e: CancellationException) {

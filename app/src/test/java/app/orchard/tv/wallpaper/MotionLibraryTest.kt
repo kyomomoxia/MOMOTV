@@ -46,6 +46,16 @@ class MotionLibraryTest {
         assertEquals("© Blender Foundation", MotionLibrary.parse(index(item(more = ""","credit":"© Blender Foundation"""")), true).items.single().credit)
     }
 
+    @Test fun otherBranchesAndFourK() {
+        val sha = "a".repeat(64)
+        val it = MotionLibrary.parse(index(item(more = ""","ref":"wall-1","uhd":{"film":"lake-4k.mp4","bytes":9,"sha256":"$sha"}""")), true).items.single()
+        assertEquals("wall-1", it.ref)
+        assertEquals("lake-4k.mp4", it.uhd?.name)
+        assertEquals("main", MotionLibrary.parse(index(item()), true).items.single().ref)
+        assertEquals(0, MotionLibrary.parse(index(item(more = ""","ref":"../x"""")), true).items.size)
+        assertNull(MotionLibrary.parse(index(item(more = ""","uhd":{"film":"/etc/x.mp4","bytes":9,"sha256":"$sha"}""")), true).items.single().uhd)
+    }
+
     @Test fun somethingElseIsNotAList() {
         assertThrows(org.json.JSONException::class.java) { MotionLibrary.parse("<html>", true) }
     }
