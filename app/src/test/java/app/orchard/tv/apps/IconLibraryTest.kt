@@ -23,13 +23,13 @@ class IconLibraryTest {
     private val v2 = """
         {"v":2,
          "icons":{"a.b":"p/a.b-1.png"},
-         "choices":{"a.b":[{"id":"le5inioo","p":"p/a.b-1.png","by":"le5inioo"},
-                           {"id":"le5inioo-2","p":"p/a.b-2.png","by":"le5inioo"},
+         "choices":{"a.b":[{"id":"artist","p":"p/a.b-1.png","by":"artist"},
+                           {"id":"artist-2","p":"p/a.b-2.png","by":"artist"},
                            {"id":"aerial","p":"p/a.b-3.jpg","by":"aerial"},
                            {"id":"evil","p":"p/../../shared_prefs/x.xml","by":"aerial"},
                            {"id":"","p":"p/a.b-4.png","by":"aerial"}],
                     "bad key":[{"id":"x","p":"p/x.png","by":"aerial"}]},
-         "credits":{"le5inioo":{"name":"le5inioo","url":"https://github.com/le5inioo"},"aerial":{"name":"Aerial"}}}
+         "credits":{"artist":{"name":"artist","url":"https://example.com/artist"},"aerial":{"name":"Aerial"}}}
     """.trimIndent()
 
     @Test
@@ -37,9 +37,9 @@ class IconLibraryTest {
         val (index, credits) = IconLibrary.read(v2)!!
         assertEquals(setOf("a.b"), index.keys)
         // A path out of p/ and a choice without an id are dropped.
-        assertEquals(listOf("le5inioo", "le5inioo-2", "aerial"), index.getValue("a.b").map { it.id })
+        assertEquals(listOf("artist", "artist-2", "aerial"), index.getValue("a.b").map { it.id })
         assertEquals("a.b-3.jpg", index.getValue("a.b")[2].fileName)
-        assertEquals("le5inioo", credits.getJSONObject("le5inioo").getString("name"))
+        assertEquals("artist", credits.getJSONObject("artist").getString("name"))
 
         // Index v1, as on the site before #706: one picture an app, from no one in particular.
         val (old, none) = IconLibrary.read("""{"v":1,"icons":{"c.d":"p/c.d-9.jpg"}}""")!!
@@ -70,8 +70,8 @@ class IconLibraryTest {
         picture("a.b-3.jpg")
         IconLibrary.init(context)
 
-        assertEquals(listOf("le5inioo", "aerial"), IconLibrary.choices("a.b").map { it.id })
-        assertEquals("le5inioo", IconLibrary.chosen("a.b")?.id)
+        assertEquals(listOf("artist", "aerial"), IconLibrary.choices("a.b").map { it.id })
+        assertEquals("artist", IconLibrary.chosen("a.b")?.id)
         assertTrue(IconLibrary.has("a.b"))
         assertFalse(IconLibrary.has("e.f"))
         val first = IconLibrary.stamp("a.b")
@@ -79,15 +79,15 @@ class IconLibraryTest {
         IconLibrary.choose("a.b", IconLibrary.Pick.Library, "aerial")
         assertEquals("aerial", IconLibrary.chosen("a.b")?.id)
         assertEquals("a.b-3.jpg", IconLibrary.file("a.b")?.name)
-        assertEquals("a.b-1.png", IconLibrary.file("a.b", "le5inioo")?.name)
+        assertEquals("a.b-1.png", IconLibrary.file("a.b", "artist")?.name)
         assertNotEquals(first, IconLibrary.stamp("a.b"))
 
         // A pick of a picture not here (yet) falls back to the default.
-        IconLibrary.choose("a.b", IconLibrary.Pick.Library, "le5inioo-2")
-        assertEquals("le5inioo", IconLibrary.chosen("a.b")?.id)
+        IconLibrary.choose("a.b", IconLibrary.Pick.Library, "artist-2")
+        assertEquals("artist", IconLibrary.chosen("a.b")?.id)
 
         // The default picked outright: kept as a pick of the library, so a firmware app takes it.
-        IconLibrary.choose("a.b", IconLibrary.Pick.Library, "le5inioo")
+        IconLibrary.choose("a.b", IconLibrary.Pick.Library, "artist")
         assertEquals(IconLibrary.Pick.Library, IconLibrary.pick("a.b"))
         val picked = IconLibrary.stamp("a.b")
         assertNotEquals(first, picked)

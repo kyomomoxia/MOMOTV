@@ -343,4 +343,5 @@
     <string name="setup_fail_denied">Рұқсат берілмеді. Қайталап, «Рұқсат беру» таңдаңыз.</string>
     <string name="setup_fail_guard">Рұқсаттар берілді, бірақ теледидар Home Guard іске қоспады. Теледидарды қайта қосыңыз немесе MOMOTV автоқосылуына рұқсат беріңіз.</string>
     <string name="setup_fail_other">Теледидар баптауды қабылдамады. Төмендегі баптауларды қолданып көріңіз.</string>
+    <string name="cc_about_author">Авторы: 刘默KYOMOMO</string>
 </resources>

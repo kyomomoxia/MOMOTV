@@ -351,4 +351,5 @@
     <string name="setup_fail_denied">Debugging was not allowed. Try again and choose “Allow” when the TV asks.</string>
     <string name="setup_fail_guard">Permissions are granted, but the TV did not start Home Guard. Restart the TV, or allow MOMOTV to start by itself in the TV\'s security app.</string>
     <string name="setup_fail_other">This TV did not accept the setup. Try the settings below.</string>
+    <string name="cc_about_author">By 刘默KYOMOMO</string>
 </resources>

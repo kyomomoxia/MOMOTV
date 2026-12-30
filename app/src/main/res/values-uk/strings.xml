@@ -343,4 +343,5 @@
     <string name="setup_fail_denied">Налагодження не дозволено. Повторіть і виберіть «Дозволити».</string>
     <string name="setup_fail_guard">Дозволи надано, але телевізор не запустив Home Guard. Перезавантажте телевізор або дозвольте MOMOTV автозапуск.</string>
     <string name="setup_fail_other">Телевізор не прийняв налаштування. Спробуйте налаштування нижче.</string>
+    <string name="cc_about_author">Автор: 刘默KYOMOMO</string>
 </resources>

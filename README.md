@@ -6,11 +6,11 @@
 **给国产电视用的清爽桌面：没有广告，没有推荐流，不用电脑也能装。**
 
 安卓 5.0 及以上 · MIT 开源
+
+作者：**刘默KYOMOMO**
 </div>
 
 > **开发中（0.1.0）。** 安装流程还没有在真电视上验证过，暂时不要装到家人每天用的电视上。
-
-MOMOTV 基于 [pengchujin/aerial-tv](https://github.com/pengchujin/aerial-tv)（MIT）修改。桌面、壁纸、屏保和大部分机型适配都来自 Aerial 和它的贡献者。MOMOTV 要做的是**让普通人自己就能装好**。
 
 ## 安装
 
@@ -56,6 +56,6 @@ MOMOTV 基于 [pengchujin/aerial-tv](https://github.com/pengchujin/aerial-tv)（
 
 ## 许可
 
-[MIT](LICENSE)，保留 Aerial 原作者的版权声明。Inter 字体使用 [SIL OFL](FONT-LICENSE-OFL.txt)，系统图标用 [Material Symbols](https://github.com/google/material-design-icons)（Apache 2.0），城市表来自 [GeoNames](https://www.geonames.org)（CC BY 4.0），天气来自 [Open-Meteo](https://open-meteo.com)。
+[MIT](LICENSE)，© 2026 刘默KYOMOMO。MOMOTV 在开源项目 [Aerial](https://github.com/pengchujin/aerial-tv)（MIT）的基础上开发，其版权声明保留在 LICENSE 中。Inter 字体使用 [SIL OFL](FONT-LICENSE-OFL.txt)，系统图标用 [Material Symbols](https://github.com/google/material-design-icons)（Apache 2.0），城市表来自 [GeoNames](https://www.geonames.org)（CC BY 4.0），天气来自 [Open-Meteo](https://open-meteo.com)。
 
 MOMOTV 与 Apple、小米、TCL 等公司无关。航拍影片版权归 Apple，由 Apple 的服务器直接播放；每日图片来自必应。

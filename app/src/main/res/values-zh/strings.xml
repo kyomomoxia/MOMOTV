@@ -350,4 +350,5 @@
     <string name="setup_fail_denied">没有得到允许。再试一次，电视询问时选「允许」。</string>
     <string name="setup_fail_guard">权限已经拿到，但电视没有启动桌面守护。请重启电视，或在电视管家里允许 MOMOTV 自启动。</string>
     <string name="setup_fail_other">这台电视没有接受设置。可以试试下面的设置。</string>
+    <string name="cc_about_author">作者：刘默KYOMOMO</string>
 </resources>

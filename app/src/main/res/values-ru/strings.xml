@@ -343,4 +343,5 @@
     <string name="setup_fail_denied">Отладка не была разрешена. Повторите и выберите «Разрешить».</string>
     <string name="setup_fail_guard">Разрешения выданы, но телевизор не запустил Home Guard. Перезагрузите телевизор или разрешите MOMOTV автозапуск.</string>
     <string name="setup_fail_other">Телевизор не принял настройку. Попробуйте настройки ниже.</string>
+    <string name="cc_about_author">Автор: 刘默KYOMOMO</string>
 </resources>

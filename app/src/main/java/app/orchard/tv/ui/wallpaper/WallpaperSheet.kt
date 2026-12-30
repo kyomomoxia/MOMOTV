@@ -431,7 +431,7 @@ fun WallpaperSheet(
                 // About Aerial, last (issue #1606): Control Center shows only a new version.
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.cc_about)
-                Group(stringResource(R.string.cc_about_version, Updates.current) + " · " + BuildConfig.FLAVOR) { note ->
+                Group(stringResource(R.string.cc_about_version, Updates.current) + " · " + BuildConfig.FLAVOR + " · " + stringResource(R.string.cc_about_author)) { note ->
                     val latest = Updates.available
                     SettingRow(R.string.cc_about_update, null, note, first = true) {
                         // Now the last row that takes focus: bring the note under it into view too.
