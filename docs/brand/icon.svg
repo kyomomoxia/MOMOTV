@@ -1,12 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
-  <!-- Adaptive-icon canvas: 108 x 108; launchers show the central 72 (safe zone 66).
-       Same mark as the website logo (site/favicon.svg), scaled 2.25x into the visible 72. -->
-  <defs>
-    <linearGradient id="bg" x1="18" y1="18" x2="90" y2="90" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2FD0A5"/>
-      <stop offset="1" stop-color="#5B5BF0"/>
-    </linearGradient>
-  </defs>
-  <rect width="108" height="108" fill="url(#bg)"/>
-  <path d="M33.75 65.25c6.75-13.5 13.5-20.25 20.25-20.25s13.5 6.75 20.25 20.25" fill="none" stroke="#FFFFFF" stroke-width="5.4" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><defs>
+<linearGradient id="bg" x1="18" y1="18" x2="90" y2="90" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#FFB27A"/><stop offset=".55" stop-color="#FF6F7D"/><stop offset="1" stop-color="#C74FA8"/></linearGradient>
+<linearGradient id="hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.8" flood-color="#7A1E4B" flood-opacity=".35"/></filter>
+</defs><rect x="18" y="18" width="72" height="72" rx="16.5" fill="url(#bg)"/><rect x="18" y="18" width="72" height="72" rx="16.5" fill="url(#hi)"/><g transform="translate(0 -4)"><g fill="none" stroke="#fff" stroke-width="9.5" stroke-linecap="round"><path d="M54,71V49.5a10,10 0 0 1 20,0V71" stroke-opacity=".62"/><path d="M34,71V49.5a10,10 0 0 1 20,0V71" filter="url(#sh)"/></g></g></svg>

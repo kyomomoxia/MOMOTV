@@ -41,7 +41,12 @@ import java.net.URL
  */
 object IconLibrary {
     private const val TAG = "AerialIcons"
-    private const val BASE = "https://aerial.qust.me/icons/"
+    /**
+     * MOMOTV has no icon library yet. Aerial's holds other companies' artwork (tvOS icons, Dangbei's)
+     * on its author's server; neither is used here. Empty: nothing is fetched, and tiles are drawn
+     * by TileArt. Set it to a folder with an index.json to turn the library on.
+     */
+    private const val BASE = ""
     private const val CHECK_EVERY_MS = 12 * 60 * 60 * 1000L
     private const val RETRY_MS = 10 * 60 * 1000L
 
@@ -192,7 +197,7 @@ object IconLibrary {
      * again on a later reload.
      */
     suspend fun refresh(installed: Set<String>): Boolean = withContext(Dispatchers.IO) {
-        if (!::dir.isInitialized) return@withContext false
+        if (!::dir.isInitialized || BASE.isEmpty()) return@withContext false
         if (!refreshing.tryLock()) return@withContext false
         try {
             val now = System.currentTimeMillis()

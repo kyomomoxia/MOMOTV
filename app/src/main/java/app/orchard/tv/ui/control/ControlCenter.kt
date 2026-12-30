@@ -93,6 +93,7 @@ import app.orchard.tv.Overlay
 import app.orchard.tv.R
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.setup.SelfSetup
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.ui.home.kidsTimeLine
@@ -449,8 +450,7 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
     val canInstall = remember { Updates.canInstall(context) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(Unit) {
-        val ip = PhoneServer.lanAddress(context)
-        val url = "https://aerial.qust.me/update/#v=${Updates.current}&f=${BuildConfig.FLAVOR}" + (ip?.let { "&tv=$it" } ?: "")
+        val url = "https://github.com/kyomomoxia/MOMOTV/releases/latest"
         qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
     }
     Column {
@@ -582,10 +582,9 @@ private fun UpdateNotes(notes: List<ReleaseNotes>) {
 }
 
 /**
- * For a TV where Aerial was installed from the APK alone (a USB stick, an app store): it opens, but
- * Home, power-on and wake still go to the stock launcher (issue #213). The settings pages that can
- * fix that on the TV itself, where the TV has them, and a QR code to the website's page with this
- * TV's install command, which does all of it.
+ * For a TV where MOMOTV was installed from the APK alone (a USB stick, the phone): it opens, but
+ * Home, power-on and wake still go to the stock launcher. One press sets it all up on the TV itself
+ * ([SelfSetup]); where that cannot work, the TV's own settings pages that can.
  */
 @Composable
 private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.content.Intent) -> Unit) {
@@ -596,31 +595,57 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
         withFrameNanos { }
         runCatching { first.requestFocus() }
     }
-    val guard = remember { SystemProbe.guardSettingsIntent(context) }
-    val home = remember { SystemProbe.homeSettingsIntent(context) }
-    val revival = remember { SystemProbe.revivalSettingsIntent(context) }
-    var qr by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(Unit) {
-        val ip = PhoneServer.lanAddress(context)
-        val url = "https://aerial.qust.me/update/#setup=1&v=${Updates.current}&f=${BuildConfig.FLAVOR}" + (ip?.let { "&tv=$it" } ?: "")
-        qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
-    }
+    DisposableEffect(Unit) { onDispose { SelfSetup.reset() } }
+    val state = SelfSetup.state
+    LaunchedEffect(state) { if (state == SelfSetup.State.Done) vm.refreshSystem() }
+    val failed = (state as? SelfSetup.State.Failed)?.why
+    val turnOnAdb = stringResource(if (remember { SelfSetup.isXiaomi(context) }) R.string.setup_adb_xiaomi else R.string.setup_adb_other)
     Column {
-        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_setup_title), focusRequester = first, onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Main) })
-        BasicText(stringResource(R.string.cc_setup_body), style = Type.Caption, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-        guard?.let { MenuRow(Glyph.Shield, stringResource(R.string.cc_setup_guard), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_guard_where) + " ›") }
-        home?.let { MenuRow(Glyph.Check, stringResource(R.string.cc_setup_home), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = "›") }
-        revival?.let { MenuRow(Glyph.Moon, stringResource(R.string.cc_setup_revival), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_revival_where) + " ›") }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp)) {
-            Box(Modifier.size(104.dp).smoothBackground(Color.White, 12.dp).padding(8.dp)) {
-                qr?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize()) }
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                BasicText(stringResource(R.string.cc_setup_scan), style = Type.Body)
-                Spacer(Modifier.height(6.dp))
-                BasicText(stringResource(R.string.cc_setup_scan_hint), style = Type.Caption)
-            }
+        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_setup_title), onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Main) })
+        MenuRow(
+            if (state == SelfSetup.State.Done) Glyph.Check else Glyph.Home,
+            stringResource(
+                when {
+                    state == SelfSetup.State.Done -> R.string.setup_done
+                    state == SelfSetup.State.Confirm -> R.string.setup_confirm
+                    SelfSetup.running -> R.string.setup_working
+                    failed != null -> R.string.setup_retry
+                    else -> R.string.setup_start
+                },
+            ),
+            focusRequester = first,
+            onClick = {
+                if (state == SelfSetup.State.Done) vm.overlay = Overlay.None
+                else vm.whenUnlocked { SelfSetup.start(context) }
+            },
+        )
+        BasicText(
+            when {
+                state == SelfSetup.State.Done -> stringResource(R.string.setup_done_hint)
+                state == SelfSetup.State.Confirm -> stringResource(R.string.setup_confirm_hint)
+                SelfSetup.running -> stringResource(R.string.setup_working_hint)
+                failed == SelfSetup.Failure.AdbOff -> stringResource(R.string.setup_fail_adb) + "\n" + turnOnAdb
+                failed == SelfSetup.Failure.NeedsPairing -> stringResource(R.string.setup_fail_pairing)
+                failed == SelfSetup.Failure.NotAllowed -> stringResource(R.string.setup_fail_denied)
+                failed == SelfSetup.Failure.GuardNotStarted -> stringResource(R.string.setup_fail_guard)
+                failed != null -> stringResource(R.string.setup_fail_other)
+                else -> stringResource(R.string.setup_intro) + "\n" + turnOnAdb
+            },
+            style = Type.Caption,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+        if (!SelfSetup.running && state != SelfSetup.State.Done) {
+            MenuRow(Glyph.Gear, stringResource(R.string.setup_open_settings), onClick = { vm.whenUnlocked { onOpen(SystemProbe.settingsIntent(context)) } }, trailing = "›")
+        }
+        // The long way round, only once the short one has failed: three more rows say little to
+        // someone who has not needed them.
+        if (failed != null && failed != SelfSetup.Failure.AdbOff) {
+            val guard = remember { SystemProbe.guardSettingsIntent(context) }
+            val home = remember { SystemProbe.homeSettingsIntent(context) }
+            val revival = remember { SystemProbe.revivalSettingsIntent(context) }
+            guard?.let { MenuRow(Glyph.Shield, stringResource(R.string.cc_setup_guard), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_guard_where) + " ›") }
+            home?.let { MenuRow(Glyph.Check, stringResource(R.string.cc_setup_home), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = "›") }
+            revival?.let { MenuRow(Glyph.Moon, stringResource(R.string.cc_setup_revival), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_revival_where) + " ›") }
         }
     }
 }

@@ -12,6 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Aerial"
+rootProject.name = "MOMOTV"
 include(":app")
-include(":lite")
+

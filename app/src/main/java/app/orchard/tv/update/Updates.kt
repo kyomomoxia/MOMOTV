@@ -38,8 +38,8 @@ import java.util.Locale
 
 /**
  * Whether a newer release is out (issues #24, #76). Most owners stay on the version they installed
- * and report bugs fixed long ago. Aerial reads the latest release's tag from the
- * website (reachable in China, unlike GitHub); Control Center then names the new version and says
+ * and report bugs fixed long ago. MOMOTV reads the latest release's tag from
+ * its GitHub releases; Control Center then names the new version and says
  * how to update. Nothing is downloaded or installed in the background: only when the owner picks
  * "Download and Install" does Aerial fetch the new APK and hand it to the system installer
  * ([install]).
@@ -50,8 +50,8 @@ import java.util.Locale
 object Updates {
     private const val TAG = "AerialUpdates"
     private const val PREFS = "updates"
-    private const val VERSION_URL = "https://aerial.qust.me/download/version.txt"
-    private const val NOTES_URL = "https://aerial.qust.me/download/notes.json"
+    private const val VERSION_URL = "https://github.com/kyomomoxia/MOMOTV/releases/latest/download/version.txt"
+    private const val NOTES_URL = "https://github.com/kyomomoxia/MOMOTV/releases/latest/download/notes.json"
 
     /**
      * A source that delivers less than [STALL_BYTES] in [STALL_MS] is given up for the next one
@@ -226,7 +226,7 @@ object Updates {
     }
 
     /** The official package. Copies renamed for one firmware (OPPO, see docs/devices) cannot update from the release. */
-    private const val PACKAGE = "app.orchard.tv"
+    private const val PACKAGE = "io.github.kyomomoxia.momotv"
 
     /** Whether this copy can update itself from the release at all. */
     fun canInstall(context: Context): Boolean = context.packageName == PACKAGE
@@ -646,7 +646,7 @@ object Updates {
      */
     @Volatile var testApk: File? = null
 
-    /** The website first (reachable in China), then GitHub. Returns the APK's info once it parses. */
+    /** From MOMOTV's GitHub releases; a mirror reachable in China can be added in front. Returns the APK's info once it parses. */
     private suspend fun downloadFrom(context: Context, file: File): PackageInfo? {
         testApk?.takeIf { it.isFile }?.let { test ->
             file.parentFile?.mkdirs()
@@ -654,10 +654,9 @@ object Updates {
             if (Build.VERSION.SDK_INT < 24) file.setReadable(true, false)
             return verify(context, file)
         }
-        val name = "aerial-${BuildConfig.FLAVOR}.apk"
+        val name = "momotv-${BuildConfig.FLAVOR}.apk"
         val sources = listOf(
-            "https://aerial.qust.me/download/$name",
-            "https://github.com/pengchujin/aerial-tv/releases/latest/download/$name",
+            "https://github.com/kyomomoxia/MOMOTV/releases/latest/download/$name",
         )
         for (url in sources) {
             val ok = runCatching { download(url, file) }

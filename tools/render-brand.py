@@ -1,64 +1,49 @@
 #!/usr/bin/env python3
-"""Renders the TV banner PNGs from docs/brand/banner-art.svg plus the Inter wordmark.
+"""Draws MOMOTV's icon and banner (needs rsvg-convert). The adaptive icon's vectors
+(drawable/ic_launcher_*.xml) carry the same shapes; change both together.
 
-    python3 tools/render-brand.py          # needs rsvg-convert and Pillow
-
-The square launcher icon is a vector adaptive icon (res/drawable/ic_launcher_*.xml) on Android 8.0
-and later; docs/brand/icon.svg is its source of truth for the website and README. Android 5.x to 7.x
-cannot read adaptive icons, so this also renders mipmap-*/ic_launcher.png from that SVG.
+The mark is an M of two glass arches, one in front of the other: layers, as on a TV home screen.
 """
-import os
+import pathlib
 import subprocess
-import tempfile
 
-from PIL import Image, ImageDraw, ImageFont
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+RES = ROOT / 'app/src/main/res'
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ART = os.path.join(ROOT, "docs/brand/banner-art.svg")
-ICON = os.path.join(ROOT, "docs/brand/icon.svg")
-FONT = os.path.join(ROOT, "app/src/main/res/font/inter.ttf")
-RES = os.path.join(ROOT, "app/src/main/res")
-
-
-def banner(scale):
-    w, h = 320 * scale, 180 * scale
-    with tempfile.NamedTemporaryFile(suffix=".png") as tmp:
-        subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), ART, "-o", tmp.name], check=True)
-        img = Image.open(tmp.name).convert("RGBA")
-    font = ImageFont.truetype(FONT, 50 * scale)
-    font.set_variation_by_axes([32, 650])  # optical size (display), weight
-    draw = ImageDraw.Draw(img)
-    text = "Aerial"
-    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
-    x = 132 * scale
-    y = (h - (bottom - top)) / 2 - top + 2 * scale
-    draw.text((x, y), text, font=font, fill=(255, 255, 255, 255))
-    return img
+DEFS = '''<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="{gx}" y2="{gy}" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#FFB27A"/><stop offset=".55" stop-color="#FF6F7D"/><stop offset="1" stop-color="#C74FA8"/></linearGradient>
+<linearGradient id="hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.8" flood-color="#7A1E4B" flood-opacity=".35"/></filter>
+</defs>'''
+BACK = '<path d="M54,71V49.5a10,10 0 0 1 20,0V71" stroke-opacity=".62"/>'
+FRONT = '<path d="M34,71V49.5a10,10 0 0 1 20,0V71" filter="url(#sh)"/>'
+MARK = '<g fill="none" stroke="#fff" stroke-width="9.5" stroke-linecap="round">' + BACK + FRONT + '</g>'
 
 
-def legacy_icon(px):
-    """The visible 72 of the 108 adaptive canvas, as a rounded square px wide."""
-    full = px * 108 // 72
-    with tempfile.NamedTemporaryFile(suffix=".png") as tmp:
-        subprocess.run(["rsvg-convert", "-w", str(full), "-h", str(full), ICON, "-o", tmp.name], check=True)
-        img = Image.open(tmp.name).convert("RGBA")
-    inset = (full - px) // 2
-    img = img.crop((inset, inset, inset + px, inset + px))
-    # Draw the mask at 4x and scale down for a smooth edge.
-    mask = Image.new("L", (px * 4, px * 4), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, px * 4 - 1, px * 4 - 1), radius=px * 4 * 0.22, fill=255)
-    img.putalpha(mask.resize((px, px), Image.LANCZOS))
-    return img
+def png(svg, path, width):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['rsvg-convert', '-w', str(width), '-o', str(path)], input=svg.encode(), check=True)
 
 
-if __name__ == "__main__":
-    for density, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
-        out = os.path.join(RES, f"mipmap-{density}", "ic_launcher.png")
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        legacy_icon(px).save(out, optimize=True)
-        print(out)
-    for density, scale in (("xhdpi", 2), ("xxhdpi", 3)):
-        out = os.path.join(RES, f"drawable-{density}", "banner.png")
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        banner(scale).convert("RGB").save(out, optimize=True)
-        print(out)
+def icon():
+    # The square's visible part of the 108-unit adaptive canvas is the middle 72.
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">' + DEFS.format(gx=90, gy=90).replace('x1="0" y1="0" x2="90"', 'x1="18" y1="18" x2="90"') +
+            '<rect x="18" y="18" width="72" height="72" rx="16.5" fill="url(#bg)"/><rect x="18" y="18" width="72" height="72" rx="16.5" fill="url(#hi)"/>'
+            '<g transform="translate(0 -4)">' + MARK + '</g></svg>')
+
+
+def banner():
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">' + DEFS.format(gx=320, gy=180) +
+            '<rect width="320" height="180" fill="url(#bg)"/><rect width="320" height="180" fill="url(#hi)"/>'
+            '<g transform="translate(-4 33)">' + MARK + '</g>'
+            '<text x="92" y="106" font-family="Inter Display, Inter, sans-serif" font-weight="600" font-size="43" letter-spacing="-.6" fill="#fff">MOMOTV</text></svg>')
+
+
+if __name__ == '__main__':
+    for density, size in dict(mdpi=48, hdpi=72, xhdpi=96, xxhdpi=144, xxxhdpi=192).items():
+        png(icon(), RES / f'mipmap-{density}/ic_launcher.png', size)
+    png(banner(), RES / 'drawable-xhdpi/banner.png', 640)
+    png(banner(), RES / 'drawable-xxhdpi/banner.png', 960)
+    png(icon(), ROOT / 'docs/brand/icon.png', 512)
+    (ROOT / 'docs/brand/icon.svg').write_text(icon())
