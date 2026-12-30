@@ -17,7 +17,9 @@ tools/wallpaper.py add 文件.mp4 --id my-cat --category pets --zh 窗边小猫 
 tools/wallpaper.py check
 ```
 
-工具会转成老电视也能播的 1080p H.264、去掉声音、生成封面、算好校验值。不能首尾相接的镜头加 `--loop-fade 1.5`。
+工具会转成老电视也能播的 1080p H.264、去掉声音、生成封面、算好校验值。不能首尾相接的镜头加 `--loop-fade 1.5`。原片是 4K 的，会另外生成一份 4K 版，只有 4K 电视会下载它。
+
+国内加速线路 jsDelivr 有两条限制：单个文件不超过 20 MB，一个分支总共不超过 50 MB。主分支放不下以后，新壁纸加 `--ref wall-1`，视频和封面推到 `wall-1` 分支的 `wallpapers/` 里，主分支只更新 `index.json`；满了再开 `wall-2`。
 
 构图：左上角是时间，下方约三分之一是 App 图标，主体放在**右侧偏上**最好。
 
