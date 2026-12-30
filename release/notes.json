@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "v": "0.3.1",
+      "zh": [
+        "软件更新没装上时，用醒目的文字说明原因和解决办法"
+      ],
+      "en": [
+        "When an update cannot be installed, the reason and what to do are shown clearly"
+      ]
+    },
+    {
       "v": "0.3.0",
       "zh": [
         "软件更新：控制中心 → 软件更新，可以手动检查，多条线路自动选最快的",

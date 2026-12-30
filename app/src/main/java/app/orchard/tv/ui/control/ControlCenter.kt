@@ -466,8 +466,9 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
         } else if (canInstall) {
             val state = Updates.install
             MenuRow(
-                Glyph.Download,
+                if (state is Updates.Install.Failed) Glyph.Info else Glyph.Download,
                 when (state) {
+                    is Updates.Install.Failed -> stringResource(R.string.cc_update_not_installed)
                     is Updates.Install.Downloading -> stringResource(R.string.cc_update_downloading, (state.fraction * 100).toInt())
                     Updates.Install.Waiting -> stringResource(R.string.cc_update_waiting)
                     else -> stringResource(R.string.cc_update_install)
@@ -497,7 +498,9 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
                     else -> stringResource(R.string.cc_update_current, Updates.current)
                 }
             }
-            BasicText(status, style = Type.Caption)
+            // Why it was not installed must not read like the line it replaces: owners missed it.
+            val failed = Updates.install is Updates.Install.Failed
+            BasicText(status, style = if (failed) Type.Body.copy(color = Palette.Orange) else Type.Caption)
         }
         // Read when the page opens too: the check that found the version may have missed them.
         LaunchedEffect(Unit) { if (Updates.notes.isEmpty()) Updates.loadNotes() }
@@ -514,8 +517,11 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     BasicText(stringResource(if (canInstall) R.string.cc_update_scan_else else R.string.cc_update_scan), style = Type.Body)
-                    Spacer(Modifier.height(6.dp))
-                    BasicText(stringResource(R.string.cc_update_keeps), style = Type.Caption)
+                    // Uninstalling, the way past another signature, keeps nothing.
+                    if (Updates.install != Updates.Install.Failed(Updates.Failure.NotOfficial)) {
+                        Spacer(Modifier.height(6.dp))
+                        BasicText(stringResource(R.string.cc_update_keeps), style = Type.Caption)
+                    }
                 }
             }
         }
