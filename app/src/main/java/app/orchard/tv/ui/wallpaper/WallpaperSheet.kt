@@ -138,9 +138,10 @@ private fun screenSizes(context: android.content.Context): Pair<String, String> 
     val dm = context.resources.displayMetrics
     @Suppress("DEPRECATION")
     val display = (context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
-    val best = if (Build.VERSION.SDK_INT >= 23) display.supportedModes.maxByOrNull { it.physicalWidth.toLong() * it.physicalHeight } else null
-    return "${dm.widthPixels}×${dm.heightPixels}" to
-        if (best == null) "${dm.widthPixels}×${dm.heightPixels}" else "${maxOf(best.physicalWidth, best.physicalHeight)}×${minOf(best.physicalWidth, best.physicalHeight)}"
+    val ui = "${dm.widthPixels}×${dm.heightPixels}"
+    if (Build.VERSION.SDK_INT < 23) return ui to ui
+    val best = display.supportedModes.maxByOrNull { it.physicalWidth.toLong() * it.physicalHeight } ?: return ui to ui
+    return ui to "${maxOf(best.physicalWidth, best.physicalHeight)}×${minOf(best.physicalWidth, best.physicalHeight)}"
 }
 
 /**
