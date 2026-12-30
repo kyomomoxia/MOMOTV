@@ -10,6 +10,7 @@ import android.view.View
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
 import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.weather.Weather
@@ -70,8 +71,8 @@ class ShotsTest {
         repeat((after / 20).toInt()) { compose.mainClock.advanceTimeBy(20); compose.waitForIdle() }
         val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { root.draw(Canvas(b)) }
-        val s = Bitmap.createScaledBitmap(b, 1120, 630, true)
-        val o = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 82, o)
+        val s = b
+        val o = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 90, o)
         Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(4000).forEachIndexed { i, x -> println("SHOT $name $i $x") }
         compose.runOnUiThread { c.close() }
     }
@@ -121,11 +122,42 @@ class ShotsTest {
         fun key(k: Int) = compose.runOnUiThread { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(a, k)) }
         key(r); go(700, 10); key(r); go(at)
         val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888); compose.runOnUiThread { root.draw(Canvas(b)) }
-        val s = Bitmap.createScaledBitmap(b, 1120, 630, true); val o = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 82, o)
+        val s = b; val o = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 90, o)
         Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(4000).forEachIndexed { i, x -> println("SHOT $name $i $x") }
         compose.runOnUiThread { c.close() }
     }
-    @Test fun homeA() = home("homeA", true, 120)
-    @Test fun homeB() = home("homeB", true, 420)
-    @Test fun homeC() = home("homeC", false, 440)
+    @org.junit.Ignore @Test fun homeA() = home("homeA", true, 120)
+    @org.junit.Ignore @Test fun homeB() = home("homeB", true, 420)
+    @org.junit.Ignore @Test fun homeC() = home("homeC", false, 440)
+
+    private fun setIn(o: Any, name: String, v: Any?) { val f = o.javaClass.getDeclaredField(name + "\$delegate"); f.isAccessible = true; @Suppress("UNCHECKED_CAST") (f.get(o) as androidx.compose.runtime.MutableState<Any?>).value = v }
+    private fun page(name: String, wall: String?, right: Int, panel: Boolean = false) {
+        start(); val vm = HomeViewModel(app); AerialSettings.chooseShowStatus(false)
+        Wallpapers.select(if (wall != null) Wallpapers.items.first { it.kind.name == "Builtin" }.id else Wallpapers.AUTO)
+        lateinit var root: View; val c = Robolectric.buildActivity(ComponentActivity::class.java); compose.mainClock.autoAdvance = false
+        fun go(ms: Long, sleep: Long = 0) { repeat((ms / 20).toInt()) { compose.mainClock.advanceTimeBy(20); compose.waitForIdle(); if (sleep > 0) Thread.sleep(sleep) } }
+        compose.runOnUiThread { c.setup(); c.get().setContent { root = LocalView.current; HomeScreen(vm, { _, _ -> }, {}, {}, {}, {}) }; c.windowFocusChanged(true) }
+        go(1500, 40)
+        wall?.let { w ->
+            val pic = android.graphics.BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream(w))
+            val frost = app.orchard.tv.wallpaper.Images.frost(pic)
+            compose.runOnUiThread { setIn(Wallpapers, "backdrop", pic.asImageBitmap()); setIn(Wallpapers, "frosted", frost.asImageBitmap()) }
+        }
+        compose.runOnUiThread { set(vm, "network", app.orchard.tv.system.NetworkStatus(app.orchard.tv.system.NetKind.Wifi)); set(vm, "apps", apps()); set(vm, "loaded", false) }
+        go(100, 10); compose.runOnUiThread { set(vm, "resumed", true); set(vm, "loaded", true) }; go(2500, 20)
+        fun key(k: Int) = compose.runOnUiThread { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(a, k)) }
+        repeat(right) { key(r); go(500, 10) }; go(700, 20)
+        if (panel) { compose.runOnUiThread { vm.overlay = Overlay.ControlCenter() }; go(1500, 20) }
+        val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888); compose.runOnUiThread { root.draw(Canvas(b)) }
+        val o = ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 90, o)
+        Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(4000).forEachIndexed { i, x -> println("SHOT $name $i $x") }
+        compose.runOnUiThread { c.close() }
+    }
+    @Test fun pTokyo() = page("tokyo", "tokyo.jpg", 1)
+    @Test fun pCar() = page("car", "car.jpg", 2)
+    @Test fun pBird() = page("bird", "bird.jpg", 0)
+    @Test fun pStage() = page("follow", null, 2)
+    @Test fun pPanel() = page("panel", "meadow.jpg", 1, panel = true)
+    @Test fun pSet() = settings("settings", d, d, r, d)
+    @Test fun pLib() { start(); val l = apps(); shot("library", settle = 15000) { Home(l, 1); MotionLibrarySheet(true, {}, {}) } }
 }
