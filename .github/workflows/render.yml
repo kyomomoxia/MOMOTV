@@ -1,0 +1,41 @@
+name: render
+on: { push: { branches: [renders] } }
+permissions: { contents: write }
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { scene: [car, tokyo], part: [0,1,2,3,4,5,6,7,8,9] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: |
+          pip install -q bpy==5.3.1; npm i -s @gltf-transform/core @gltf-transform/extensions draco3d
+          B=https://raw.githubusercontent.com; mkdir -p out; cp tools/wallpapers/scenes/* .
+          [ ${{ matrix.scene }} = car ] && curl -sfLo car.glb $B/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb || curl -sfLo tokyo.glb $B/mrdoob/three.js/dev/examples/models/gltf/LittlestTokyo.glb
+          node decode.mjs ${{ matrix.scene }}
+          sudo apt-get install -qq -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 >/dev/null 2>&1 || true
+          python ${{ matrix.scene }}.py 1920 48 "range(${{ matrix.part }}*2,300,20)" -40 | grep -E 'FRAME|Error'
+          ls out | wc -l
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.scene }}-${{ matrix.part }}", path: out, retention-days: 2 }
+  film:
+    needs: frames
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get install -qq -y ffmpeg >/dev/null
+          for s in car tokyo; do mkdir -p f/$s; done
+          for a in car tokyo; do gh run download ${{ github.run_id }} -p "$a-*" -D dl/$a; find dl/$a -name '*.png' -exec mv {} f/$a/ \; ; ls f/$a | wc -l; done
+          for a in car tokyo; do
+            i=0; for f in $(ls f/$a) ; do cp f/$a/$f f/$a/n$(printf %04d $i).png; i=$((i+1)); done
+            cp f/$a/n0000.png f/$a/n0150.png; cp f/$a/n0001.png f/$a/n0151.png
+            ffmpeg -y -loglevel error -framerate 15 -i f/$a/n%04d.png -vf "minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,trim=end_frame=300" -c:v libx264 -crf 12 -preset slow -pix_fmt yuv420p $a.mp4; ls -la $a.mp4
+          done
+          git config user.name MOMOTV; git config user.email momotv@users.noreply.github.com
+          git checkout --orphan rendered; git rm -rqf --cached .; git add -f car.mp4 tokyo.mp4; git commit -qm rendered; git push -f origin rendered
+        env: { GH_TOKEN: "${{ github.token }}" }
