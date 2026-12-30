@@ -1120,6 +1120,8 @@ private fun HotspotCodes(on: PhoneHotspot.State.On) {
             BasicText(on.address.removePrefix("http://"), style = Type.Callout, maxLines = 1)
         }
     }
+    // Once a file comes the phone has got through, and the room is for how far it is.
+    if (PhoneInbox.arriving != null || PhoneInbox.last != null) return
     Spacer(Modifier.height(10.dp))
     BasicText(stringResource(R.string.ph_no_internet), style = Type.Callout.copy(color = Palette.Orange, lineHeight = 18.sp))
 }

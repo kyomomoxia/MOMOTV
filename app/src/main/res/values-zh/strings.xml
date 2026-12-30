@@ -101,7 +101,7 @@
     <string name="ss_clock">时钟</string>
     <string name="wp_phone_title">用手机或电脑传</string>
     <string name="wp_phone_body">手机连着同一个网络，扫码就能发照片和视频，传完自动设为壁纸。换 App 图标、改天气城市，点那个页面底部的「更多设置」。</string>
-    <string name="wp_phone_offline">电视联网后即可用手机或电脑设置。</string>
+    <string name="wp_phone_offline">电视现在没有网络。选「电视热点」，没有网络也能传。</string>
     <string name="ss_start">立即开始</string>
     <string name="ss_delay">开始时间</string>
     <string name="ss_minutes">%d 分钟</string>

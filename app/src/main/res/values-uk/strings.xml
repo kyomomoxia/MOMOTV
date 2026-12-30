@@ -94,7 +94,7 @@
     <string name="ss_clock">Годинник</string>
     <string name="wp_phone_title">Надіслати з телефона або комп’ютера</string>
     <string name="wp_phone_body">Відскануйте телефоном у тій самій мережі. Фото й відео одразу стають шпалерами. «Інші налаштування» на тій сторінці змінюють значки, місто для погоди та інше.</string>
-    <string name="wp_phone_offline">Підключіть телевізор до мережі, щоб налаштувати його з телефона чи комп\'ютера.</string>
+    <string name="wp_phone_offline">Телевізор не підключено до мережі. Виберіть «Точка доступу ТВ»: надіслати можна й без мережі.</string>
     <string name="ss_start">Запустити зараз</string>
     <string name="ss_delay">Запускати через</string>
     <string name="ss_minutes">%d хв</string>

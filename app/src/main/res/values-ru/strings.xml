@@ -94,7 +94,7 @@
     <string name="ss_clock">Часы</string>
     <string name="wp_phone_title">Отправить с телефона или компьютера</string>
     <string name="wp_phone_body">Отсканируйте телефоном в той же сети. Фото и видео сразу становятся обоями. «Другие настройки» на той странице меняют значки, город для погоды и прочее.</string>
-    <string name="wp_phone_offline">Подключите телевизор к сети, чтобы настроить его с телефона или компьютера.</string>
+    <string name="wp_phone_offline">Телевизор не подключён к сети. Выберите «Точка доступа ТВ»: отправить можно и без сети.</string>
     <string name="ss_start">Запустить сейчас</string>
     <string name="ss_delay">Запускать через</string>
     <string name="ss_minutes">%d мин</string>

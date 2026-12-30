@@ -102,7 +102,7 @@
     <string name="ss_clock">Clock</string>
     <string name="wp_phone_title">Send from a phone or computer</string>
     <string name="wp_phone_body">Scan with a phone on the same network. Photos and videos become the wallpaper as they arrive. “More settings” on that page changes app icons, the weather city and more.</string>
-    <string name="wp_phone_offline">Connect the TV to a network to set it up from a phone or computer.</string>
+    <string name="wp_phone_offline">The TV is on no network. Choose “TV Hotspot” to send all the same.</string>
     <string name="ss_start">Start Now</string>
     <string name="ss_delay">Start after</string>
     <string name="ss_minutes">%d min</string>

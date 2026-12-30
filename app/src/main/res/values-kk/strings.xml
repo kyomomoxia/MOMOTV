@@ -94,7 +94,7 @@
     <string name="ss_clock">Сағат</string>
     <string name="wp_phone_title">Телефоннан немесе компьютерден жіберу</string>
     <string name="wp_phone_body">Сол желідегі телефонмен сканерлеңіз. Фото мен бейне бірден түсқағаз болады. Ол беттегі «Басқа параметрлер» белгішелерді, ауа райы қаласын және басқасын өзгертеді.</string>
-    <string name="wp_phone_offline">Телефоннан немесе компьютерден баптау үшін теледидарды желіге қосыңыз.</string>
+    <string name="wp_phone_offline">Теледидар желіге қосылмаған. «ТВ хотспоты» дегенді таңдаңыз: желісіз де жіберуге болады.</string>
     <string name="ss_start">Қазір бастау</string>
     <string name="ss_delay">Бастау уақыты</string>
     <string name="ss_minutes">%d мин</string>

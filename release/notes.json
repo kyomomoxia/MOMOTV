@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "0.5.0",
+      "zh": [
+        "手机扫码传照片和视频，不用和电视在同一个网络：电视自己开热点给手机连，不经过互联网",
+        "新的手机传送页：选好就传，传完自动设为壁纸，存在电视里",
+        "电视上显示接收进度"
+      ],
+      "en": [
+        "Send photos and videos from a phone that is not on the TV's network: the TV opens a hotspot of its own, nothing goes through the internet",
+        "A new sending page: choose, and what arrives becomes the wallpaper and stays on the TV",
+        "The TV shows how far a file has come"
+      ]
+    },
+    {
       "v": "0.4.0",
       "zh": [
         "左侧信息区：问候语、大时间、日期和农历、天气高低温",
