@@ -1,12 +1,24 @@
 {
   "releases": [
     {
-      "v": "0.3.1",
+      "v": "0.4.0",
       "zh": [
-        "软件更新没装上时，用醒目的文字说明原因和解决办法"
+        "左侧信息区：问候语、大时间、日期和农历、天气高低温",
+        "全新的独立设置页：左边选分类，右边改设置",
+        "左右切换特效：流光、弹跳、简洁三种可选",
+        "图标按更高分辨率绘制，大图标不再发虚",
+        "右上角可显示网速和可用内存，选中的应用会浮出名称",
+        "动态壁纸库新增萌宠、动漫内容，之后新增的会自动出现",
+        "软件更新没装上时，用醒目的文字说明原因和办法"
       ],
       "en": [
-        "When an update cannot be installed, the reason and what to do are shown clearly"
+        "A greeting, large time, date and today's weather on the left",
+        "Settings are a page of their own, with a list on the left",
+        "Switching effects: light, bounce or calm",
+        "App artwork is drawn at a higher resolution",
+        "Network speed and free memory at the top right; the selected app's name over the shelf",
+        "More live wallpapers, and new ones appear by themselves",
+        "When an update cannot be installed, the reason is shown clearly"
       ]
     },
     {

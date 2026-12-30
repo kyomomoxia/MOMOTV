@@ -1,5 +1,5 @@
 {
-  "rev": 5,
+  "rev": 7,
   "categories": [
     {
       "key": "scenery",
@@ -84,6 +84,34 @@
       "source": "刘默KYOMOMO·MOMOTV原创",
       "license": "MIT",
       "posterSha256": "8de3643b87d6854a1f67af2922550544db0fafb94c391fa55fa6053058f858a0"
+    },
+    {
+      "id": "pink-meadow",
+      "category": "anime",
+      "zh": "粉云草原",
+      "en": "Pink Meadow",
+      "film": "pink-meadow.mp4",
+      "poster": "pink-meadow.jpg",
+      "bytes": 17109844,
+      "sha256": "a4091b28adc81997e2fbee3b5dfc91c4d900417a839fa53b3a2aae4d94b69e4e",
+      "posterSha256": "2ae8462d77087725da4d529516bdac14400ef5945b35e9ab064a094ffa1154f4",
+      "source": "Big Buck Bunny, Blender Foundation",
+      "license": "CC BY 3.0",
+      "credit": "© 2008 Blender Foundation · bigbuckbunny.org · CC BY 3.0"
+    },
+    {
+      "id": "flower-brook",
+      "category": "scenery",
+      "zh": "花间小溪",
+      "en": "Flower Brook",
+      "film": "flower-brook.mp4",
+      "poster": "flower-brook.jpg",
+      "bytes": 6308922,
+      "sha256": "3d5b3bfb10c70d52f53f541608a69756c6fa3f9376a7df21ff24ffc5e0c5d769",
+      "posterSha256": "43eb3b317829a0bbbacb1f0da96fd66315b6436fd7e2ea24a1dd1d9644fc9445",
+      "source": "Big Buck Bunny, Blender Foundation",
+      "license": "CC BY 3.0",
+      "credit": "© 2008 Blender Foundation · bigbuckbunny.org · CC BY 3.0"
     }
   ]
 }
