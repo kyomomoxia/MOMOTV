@@ -741,8 +741,10 @@ fun HomeScreen(
             LaunchedEffect(clip) { Wallpapers.showClipGlass(clip) }
             val clipGlass = Wallpapers.clipGlass?.takeIf { it.first == clip }?.second
             HomeBackground(
-                // The chosen wallpaper; in "Follow App" mode, light from the focused app.
-                backdrop = Wallpapers.backdrop ?: ambientApp?.art?.backdrop,
+                // The chosen wallpaper; in "Follow App" mode, light of the focused app's colour.
+                backdrop = Wallpapers.backdrop ?: ambientApp?.art?.let {
+                    if (Wallpapers.selectedId == Wallpapers.AUTO) stageLight(it.tint, mirrored = AerialSettings.largeClock && AerialSettings.clockRight) else it.backdrop
+                },
                 frosted = Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
                 plate = plate,
                 scroll = { scroll.value },

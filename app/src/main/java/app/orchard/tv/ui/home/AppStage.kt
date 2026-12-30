@@ -1,5 +1,6 @@
 package app.orchard.tv.ui.home
 
+import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -23,10 +24,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -35,11 +39,13 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * MOMOTV's own wallpaper ("follow the app"): the app in focus stands large on a stage beside the
- * clock, its neighbours turned away behind it, and the light behind everything takes its colour.
+ * clock, its neighbours smaller behind it, and the light behind everything takes its colour.
  * Moving along the row turns the stage with it.
  *
  * Still while nothing is pressed, so that a TV left on Home draws nothing.
@@ -72,7 +78,7 @@ fun AppStage(
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(centerX.toPx(), centerY.toPx())
             val r = tileW.toPx() * 1.35f
-            drawCircle(Brush.radialGradient(0f to tint.copy(alpha = 0.55f), 0.45f to tint.copy(alpha = 0.22f), 1f to Color.Transparent, center = c, radius = r), r, c)
+            drawCircle(Brush.radialGradient(0f to tint.copy(alpha = 0.40f), 0.45f to tint.copy(alpha = 0.16f), 1f to Color.Transparent, center = c, radius = r), r, c)
             // The light it throws on the floor.
             val floor = Offset(c.x, c.y + tileH.toPx() * 0.62f)
             scale(1f, 0.16f, floor) {
@@ -111,8 +117,6 @@ fun AppStage(
                     scaleY = s
                     // The nearest one steps well aside, those after it close up behind.
                     translationX = (if (away <= 1f) d * 0.66f else (if (d > 0) 1 else -1) * (0.66f + 0.24f * (away - 1f))) * size.width
-                    rotationY = -d.coerceIn(-1f, 1f) * 28f
-                    cameraDistance = 14f * density
                     transformOrigin = TransformOrigin.Center
                     this.alpha = (1f - 0.45f * away.coerceAtMost(1f) - 0.55f * (away - 1f).coerceAtLeast(0f)).coerceIn(0f, 1f)
                 },
@@ -120,4 +124,38 @@ fun AppStage(
             )
         }
     }
+}
+
+private val lights = HashMap<Int, ImageBitmap>()
+
+/**
+ * The room the stage stands in, for an app of this [tint]: one clean light from above the stage,
+ * dim beside the clock and dark under the shelf. Small, as it is all soft; drawn over the whole screen
+ * in one go, and the shelf's glass is made from it (HomeBackground). [mirrored] where the clock is on
+ * the right. Main thread only.
+ */
+fun stageLight(tint: Color, mirrored: Boolean): ImageBitmap = lights.getOrPut(tint.toArgb() * 2 + (if (mirrored) 1 else 0)) {
+    if (lights.size > 40) lights.clear()
+    val w = 64
+    val h = 36
+    val px = IntArray(w * h)
+    fun bell(v: Float) = exp(-v * v)
+    for (j in 0 until h) for (i in 0 until w) {
+        val x = (i + 0.5f) / w
+        val y = (j + 0.5f) / h
+        val dx = (if (mirrored) 1f - x else x) - 0.70f
+        val dy = (y - 0.36f) * 0.62f
+        val near = bell(sqrt(dx * dx + dy * dy) / 0.40f)
+        val beam = bell(dx / (0.05f + 0.20f * y)) * (1f - y).coerceAtLeast(0f)
+        val floor = ((y - 0.56f) / 0.44f).coerceIn(0f, 1f)
+        val light = (0.13f + 0.52f * near + 0.16f * beam) * (1f - 0.72f * floor * floor * (3f - 2f * floor))
+        // The brightest part leans to white, the darkest to a cold night rather than to grey.
+        val white = 0.10f * beam * near
+        val rgb = floatArrayOf(tint.red, tint.green, tint.blue)
+        val night = floatArrayOf(0.020f, 0.024f, 0.045f)
+        var argb = 0xff
+        for (c in 0..2) argb = (argb shl 8) or ((night[c] + rgb[c] * light + white).coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+        px[j * w + i] = argb
+    }
+    Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
