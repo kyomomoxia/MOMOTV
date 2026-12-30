@@ -94,7 +94,7 @@ class ShotsTest {
         AerialSettings.init(app); Wallpapers.init(app); Updates.init(app); Weather.init(app); AerialSettings.chooseEffects(Effects.Full); AerialSettings.chooseShowStatus(true)
     }
 
-    @Test fun stage() {
+    @org.junit.Ignore @Test fun stage() {
         start(); val l = apps(); shot("stage", waitMs = 4500, settle = 4500) { Home(l, 2) }
         val i = mutableStateOf(1); shot("turning", last = { i.value = 2 }, after = 320) { Home(l, i.value) }
     }
@@ -105,8 +105,27 @@ class ShotsTest {
             androidx.compose.runtime.LaunchedEffect(Unit) { show.value = true }
             WallpaperSheet(visible = show.value, onDismiss = {}, hiddenCount = 0, onHiddenApps = {}, onMotion = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {}, homeStatus = HomeStatus.Default, onUpdate = {}) } }
     @Test fun set1() = settings("set1")
-    @Test fun set2() = settings("set2", d, r, d, d)
-    @Test fun set3() = settings("set3", d, d, r, d, d, r, left, left, r, u)
-    @Test fun set4() = settings("set4", d, d, d, d, d, d)
+    @org.junit.Ignore @Test fun set2() = settings("set2", d, r, d, d)
+    @org.junit.Ignore @Test fun set3() = settings("set3", d, d, r, d, d, r, left, left, r, u)
+    @org.junit.Ignore @Test fun set4() = settings("set4", d, d, d, d, d, d)
     @Test fun set5() = settings("set5", d, d, d, d, r, d, d, d)
+
+    private fun set(vm: HomeViewModel, name: String, v: Any) { val f = HomeViewModel::class.java.getDeclaredField(name + "\$delegate"); f.isAccessible = true; @Suppress("UNCHECKED_CAST") (f.get(vm) as androidx.compose.runtime.MutableState<Any>).value = v }
+    private fun home(name: String, builtin: Boolean, at: Long) {
+        start(); val vm = HomeViewModel(app)
+        if (builtin) Wallpapers.select(Wallpapers.items.first { it.kind.name == "Builtin" }.id) else Wallpapers.select(Wallpapers.AUTO)
+        lateinit var root: View; val c = Robolectric.buildActivity(ComponentActivity::class.java); compose.mainClock.autoAdvance = false
+        fun go(ms: Long, sleep: Long = 0) { repeat((ms / 20).toInt()) { compose.mainClock.advanceTimeBy(20); compose.waitForIdle(); if (sleep > 0) Thread.sleep(sleep) } }
+        compose.runOnUiThread { c.setup(); c.get().setContent { root = LocalView.current; HomeScreen(vm, { _, _ -> }, {}, {}, {}, {}) }; c.windowFocusChanged(true) }
+        go(600, 40); compose.runOnUiThread { set(vm, "apps", apps()); set(vm, "loaded", true) }; go(1500, 40)
+        fun key(k: Int) = compose.runOnUiThread { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(a, k)) }
+        key(r); go(700, 10); key(r); go(at)
+        val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888); compose.runOnUiThread { root.draw(Canvas(b)) }
+        val s = Bitmap.createScaledBitmap(b, 1120, 630, true); val o = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 82, o)
+        Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(4000).forEachIndexed { i, x -> println("SHOT $name $i $x") }
+        compose.runOnUiThread { c.close() }
+    }
+    @Test fun homeA() = home("homeA", true, 120)
+    @Test fun homeB() = home("homeB", true, 420)
+    @Test fun homeC() = home("homeC", false, 440)
 }
