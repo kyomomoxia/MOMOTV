@@ -16,7 +16,7 @@
 
 ## 安装
 
-1. 用手机或别的设备下载安装包，拷到 U 盘，插到电视上安装。
+1. 在 [Releases](https://github.com/kyomomoxia/MOMOTV/releases) 下载安装包，拷到 U 盘，插到电视上安装。
    - 先试 `momotv-standard.apk`；电视拒绝安装时换 `momotv-guard.apk`。
 2. 在电视设置里打开 **ADB 调试**。
    - 小米 / 红米：设置 → 关于 → 在「产品型号」上连按确认键 → 返回，设置 → 账号与安全 → ADB 调试。
@@ -54,7 +54,7 @@
 ./gradlew testStandardReleaseUnitTest assembleStandardRelease   # JDK 17、Android SDK 36
 ```
 
-每次推送到 `main`，GitHub Actions 会自动测试并生成安装包（Actions → 最近一次 → Artifacts）。
+每次推送到 `main`，GitHub Actions 会自动测试并生成安装包。推送 `v0.1.0-test1` 这样的标签会发布测试版，`v0.1.0` 发布正式版（需要先配置签名密钥）。
 
 ## 许可
 

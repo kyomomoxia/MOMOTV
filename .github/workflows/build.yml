@@ -69,11 +69,23 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: 必须有正式签名
-        run: '[ "$SIGNED" = true ] || { echo "::error::没有配置签名密钥，不发布"; exit 1; }'
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: momotv
-      - name: 版本号要和标签一致
-        run: '[ "$(cat version.txt)" = "$GITHUB_REF_NAME" ]'
-      - run: gh release create "$GITHUB_REF_NAME" momotv-*.apk version.txt SHA256SUMS --title "MOMOTV $GITHUB_REF_NAME" --generate-notes
+          path: out
+      # v0.1.0-test1 这样的标签发测试版，允许临时签名；v0.1.0 是正式版，必须有固定签名，
+      # 否则用户装了以后没法升级。测试版不会成为 latest，电视上的检查更新看不到它。
+      - name: 发布
+        run: |
+          version=$(cat out/version.txt)
+          case "$GITHUB_REF_NAME" in
+            "$version"-test*)
+              gh release create "$GITHUB_REF_NAME" out/momotv-*.apk out/SHA256SUMS --prerelease \
+                --title "MOMOTV ${version#v} 测试版 ${GITHUB_REF_NAME##*-test}" --notes-file .github/release-test.md ;;
+            "$version")
+              [ "$SIGNED" = true ] || { echo "::error::正式版需要固定签名，请先配置签名密钥"; exit 1; }
+              gh release create "$GITHUB_REF_NAME" out/momotv-*.apk out/version.txt out/SHA256SUMS \
+                --title "MOMOTV ${version#v}" --generate-notes ;;
+            *) echo "::error::标签 $GITHUB_REF_NAME 和版本 $version 对不上"; exit 1 ;;
+          esac
