@@ -55,6 +55,7 @@ import app.orchard.tv.ui.components.frozenDisplay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
@@ -105,7 +106,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import app.orchard.tv.settings.PlateSwell
+import app.orchard.tv.settings.SkyChoice
 import app.orchard.tv.settings.SwitchEffect
+import app.orchard.tv.weather.Weather
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -581,6 +585,7 @@ fun HomeScreen(
         val hasPlate = AerialSettings.homePlate
         val largeClock = AerialSettings.largeClock
         val clockRightNow = AerialSettings.clockRight
+        val screenW = maxWidth
         val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow) {
             GridMetrics(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow)
         }
@@ -739,6 +744,14 @@ fun HomeScreen(
             val clip = if (Wallpapers.selectedId == Wallpapers.LIVE) liveFilm.film?.id ?: pictureClip else null
             LaunchedEffect(clip) { Wallpapers.showClipGlass(clip) }
             val clipGlass = Wallpapers.clipGlass?.takeIf { it.first == clip }?.second
+            // The glass rises over the app in focus on the top row.
+            val risesAt = focusedIndex.takeIf { it >= 0 && focusedRow == 0 && !pillFocused && moving == null }
+            val swell = rememberShelfSwell(
+                style = if (plate == null) PlateSwell.Off else AerialSettings.plateSwell,
+                centerX = risesAt?.let { metrics.slot(it, onTop = true).first + metrics.tileW / 2 },
+                tileW = metrics.tileW,
+                calm = reduced || AerialSettings.lite,
+            )
             HomeBackground(
                 // The chosen wallpaper; in "Follow App" mode, light of the focused app's colour.
                 backdrop = Wallpapers.backdrop ?: ambientApp?.art?.let {
@@ -765,6 +778,28 @@ fun HomeScreen(
                 wallpaper = Wallpapers.selectedId,
                 glassAwaitsStop = Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
                 gridGlass = clipGlass,
+                swell = swell,
+                // The app's own colour, washed out as light is.
+                swellLight = risesAt?.let { lerp(apps[it].art.tint, Color.White, 0.5f) } ?: Color.White,
+            )
+            // The weather outside, on the wallpaper and the shelf's edge.
+            val reading = remember(Weather.now, now) {
+                System.currentTimeMillis().let { at -> Weather.shown(at)?.takeIf { Weather.hoursOld(it, at) == null } }
+            }
+            SkyScene(
+                look = if (vm.screensaverVisible) null else skyLook(AerialSettings.sky, reading).takeUnless { reduced && AerialSettings.sky == SkyChoice.Follow },
+                picture = Wallpapers.backdrop ?: ambientApp?.art?.backdrop,
+                // Not each new picture of the same wallpaper: the drops would start over.
+                pictureOf = Wallpapers.selectedId to (Wallpapers.backdrop != null),
+                plate = plate,
+                quiet = if (!AerialSettings.largeClock) null else with(density) {
+                    val left = if (AerialSettings.clockRight) screenW - 440.dp else 40.dp
+                    Rect(left.toPx(), metrics.clockY.toPx(), (left + 400.dp).toPx(), (metrics.clockY + 220.dp).toPx())
+                },
+                swell = swell,
+                moves = vm.resumed && !vm.screenOff && overlay == Overlay.None && !vm.screensaverVisible && !pastShelf,
+                light = AerialSettings.lite,
+                alpha = { (1f - scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f) },
             )
             // "Follow the app": the app in focus on its stage, beside the clock and above the shelf.
             if (Wallpapers.selectedId == Wallpapers.AUTO && !vm.screensaverVisible) {
@@ -926,7 +961,7 @@ fun HomeScreen(
         ) NameTag(
             name = apps[focusedIndex].label,
             centerX = metrics.slot(focusedIndex, onTop = true).first + metrics.tileW / 2,
-            bottom = metrics.topRowY - PlatePadV - 10.dp,
+            bottom = metrics.topRowY - PlatePadV - 10.dp - if (AerialSettings.plateSwell == PlateSwell.Off) 0.dp else SwellRise,
             alpha = { (1f - scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f) },
         )
 

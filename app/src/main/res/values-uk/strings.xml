@@ -377,6 +377,16 @@
     <string name="st_greeting_hint">Привітання над великим годинником за часом доби.</string>
     <string name="st_status">Швидкість мережі та пам’ять</string>
     <string name="st_status_hint">У правому верхньому куті головного екрана, оновлюється кожні три секунди.</string>
+    <string name="st_swell">Підняття скла</string>
+    <string name="st_swell_hint">Скло трохи піднімається над вибраною програмою. «Хвиля» пускає брижі вздовж краю.</string>
+    <string name="st_swell_wave">Хвиля</string>
+    <string name="st_swell_soft">Плавно</string>
+    <string name="st_sky">Погодні ефекти</string>
+    <string name="st_sky_hint">Дощ, сніг і сонце поверх шпалер, як за вікном. Або виберіть щось одне.</string>
+    <string name="st_sky_follow">Як за вікном</string>
+    <string name="st_sky_rain">Дощ</string>
+    <string name="st_sky_snow">Сніг</string>
+    <string name="st_sky_sun">Сонце</string>
     <string name="st_switch">Ефект переходу</string>
     <string name="st_switch_sweep">Світло</string>
     <string name="st_switch_bounce">Пружина</string>

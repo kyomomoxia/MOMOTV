@@ -90,6 +90,8 @@ import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.settings.FocusStyle
+import app.orchard.tv.settings.PlateSwell
+import app.orchard.tv.settings.SkyChoice
 import app.orchard.tv.settings.SwitchEffect
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.settings.Effects
@@ -273,6 +275,11 @@ fun WallpaperSheet(
                         listOf(true to R.string.st_plate_glass, false to R.string.st_plate_none),
                         AerialSettings.homePlate, AerialSettings::chooseHomePlate,
                     )
+                    if (AerialSettings.homePlate) Choices(
+                        R.string.st_swell, stringResource(R.string.st_swell_hint), note,
+                        listOf(PlateSwell.Wave to R.string.st_swell_wave, PlateSwell.Soft to R.string.st_swell_soft, PlateSwell.Off to R.string.st_off),
+                        AerialSettings.plateSwell, AerialSettings::choosePlateSwell,
+                    )
                     Choices(
                         R.string.st_names, stringResource(R.string.st_names_hint), note,
                         listOf(false to R.string.st_names_focused, true to R.string.st_names_all),
@@ -345,6 +352,14 @@ fun WallpaperSheet(
                         R.string.wp_weather, null, note,
                         listOf(true to R.string.st_on, false to R.string.st_off),
                         AerialSettings.showWeather, AerialSettings::chooseShowWeather,
+                    )
+                    Choices(
+                        R.string.st_sky, stringResource(R.string.st_sky_hint), note,
+                        listOf(
+                            SkyChoice.Follow to R.string.st_sky_follow, SkyChoice.Rain to R.string.st_sky_rain, SkyChoice.Snow to R.string.st_sky_snow,
+                            SkyChoice.Sun to R.string.st_sky_sun, SkyChoice.Off to R.string.st_off,
+                        ),
+                        AerialSettings.sky, AerialSettings::chooseSky,
                     )
                 }
                 Spacer(Modifier.height(10.dp))

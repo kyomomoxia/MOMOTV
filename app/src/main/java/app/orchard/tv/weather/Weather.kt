@@ -32,6 +32,8 @@ data class WeatherNow(
     val celsius: Int, val kind: WeatherKind, val day: Boolean, val high: Int? = null, val low: Int? = null,
     /** When it was read, in wall-clock millis. */
     val readAt: Long = 0L,
+    /** How hard it rains or snows: 0 light, 1 moderate, 2 heavy. */
+    val level: Int = 1,
 )
 
 /**
@@ -93,6 +95,7 @@ object Weather {
                 high = prefs.getInt("high", NONE).takeIf { it != NONE },
                 low = prefs.getInt("low", NONE).takeIf { it != NONE },
                 readAt = readAt,
+                level = prefs.getInt("level", 1),
             )
         }
     }
@@ -214,6 +217,7 @@ object Weather {
                     putBoolean("day", reading.day)
                     putInt("high", reading.high ?: NONE)
                     putInt("low", reading.low ?: NONE)
+                    putInt("level", reading.level)
                 }
             }
         }
@@ -267,6 +271,7 @@ object Weather {
             day = current.optInt("is_day", 1) == 1,
             high = today("temperature_2m_max"),
             low = today("temperature_2m_min"),
+            level = levelOf(current.getInt("weather_code")),
         )
     }
 
@@ -380,6 +385,13 @@ object Weather {
         in 71..77, 85, 86 -> WeatherKind.Snow
         in 95..99 -> WeatherKind.Thunder
         else -> WeatherKind.Rain // drizzle, rain and showers: 51..67, 80..82
+    }
+
+    /** How hard it falls, by the WMO code: 0 light, 1 moderate, 2 heavy. */
+    internal fun levelOf(code: Int): Int = when (code) {
+        51, 53, 56, 61, 66, 71, 77, 80, 85 -> 0
+        65, 67, 75, 82, 86, 96, 99 -> 2
+        else -> 1
     }
 
     /**

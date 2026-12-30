@@ -385,6 +385,16 @@
     <string name="st_greeting_hint">A greeting over the large clock, by the time of day.</string>
     <string name="st_status">Network Speed and Memory</string>
     <string name="st_status_hint">Shown at the top right of Home. Read every three seconds.</string>
+    <string name="st_swell">Rising Glass</string>
+    <string name="st_swell_hint">The glass rises a little over the app in focus. With Ripple, a wave runs out along its edge.</string>
+    <string name="st_swell_wave">Ripple</string>
+    <string name="st_swell_soft">Smooth</string>
+    <string name="st_sky">Weather Effects</string>
+    <string name="st_sky_hint">Rain, snow and sunshine over the wallpaper as the weather is outside. Or choose one to keep.</string>
+    <string name="st_sky_follow">As Outside</string>
+    <string name="st_sky_rain">Rain</string>
+    <string name="st_sky_snow">Snow</string>
+    <string name="st_sky_sun">Sun</string>
     <string name="st_switch">Switching Effect</string>
     <string name="st_switch_sweep">Light</string>
     <string name="st_switch_bounce">Bounce</string>

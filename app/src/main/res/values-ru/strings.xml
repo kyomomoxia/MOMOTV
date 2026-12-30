@@ -377,6 +377,16 @@
     <string name="st_greeting_hint">Приветствие над большими часами по времени суток.</string>
     <string name="st_status">Скорость сети и память</string>
     <string name="st_status_hint">В правом верхнем углу главного экрана, обновляется каждые три секунды.</string>
+    <string name="st_swell">Подъём стекла</string>
+    <string name="st_swell_hint">Стекло слегка приподнимается над выбранным приложением. «Волна» пускает рябь по краю.</string>
+    <string name="st_swell_wave">Волна</string>
+    <string name="st_swell_soft">Плавно</string>
+    <string name="st_sky">Погодные эффекты</string>
+    <string name="st_sky_hint">Дождь, снег и солнце поверх обоев, как за окном. Или выберите что-то одно.</string>
+    <string name="st_sky_follow">Как за окном</string>
+    <string name="st_sky_rain">Дождь</string>
+    <string name="st_sky_snow">Снег</string>
+    <string name="st_sky_sun">Солнце</string>
     <string name="st_switch">Эффект перехода</string>
     <string name="st_switch_sweep">Свет</string>
     <string name="st_switch_bounce">Пружина</string>
