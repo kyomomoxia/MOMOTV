@@ -6,13 +6,9 @@ import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
-import app.orchard.tv.update.LegacyUpdateTls
-import java.io.ByteArrayOutputStream
+import app.orchard.tv.web.Mirrors
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -33,11 +29,7 @@ import org.json.JSONObject
 object MotionLibrary {
     private const val TAG = "MomoMotion"
 
-    /** Tried in order; the same files on each. A mirror in China goes first once there is one. */
-    private val BASES = listOf(
-        "https://raw.githubusercontent.com/kyomomoxia/MOMOTV/main/wallpapers/",
-        "https://cdn.jsdelivr.net/gh/kyomomoxia/MOMOTV@main/wallpapers/",
-    )
+    private const val FOLDER = "wallpapers/"
     private const val MAX_INDEX_BYTES = 256 * 1024
     private const val MAX_POSTER_BYTES = 512 * 1024
     private const val MAX_FILM_BYTES = 80L * 1024 * 1024
@@ -53,11 +45,13 @@ object MotionLibrary {
         val poster: String,
         val bytes: Long,
         val sha256: String,
+        val posterSha256: String,
         /** Who made it, where its licence asks for that to be shown. */
         val credit: String?,
     )
 
-    class Index(val categories: List<Category>, val items: List<Item>)
+    /** [rev] goes up with every change: mirrors can be hours behind each other. */
+    class Index(val categories: List<Category>, val items: List<Item>, val rev: Int = 0)
 
     private val ID = Regex("[a-z0-9][a-z0-9-]{0,47}")
     private val FILM = Regex("[a-z0-9][a-z0-9-]{0,60}\\.mp4")
@@ -78,10 +72,10 @@ object MotionLibrary {
                 val item = Item(
                     id = o.optString("id"), category = o.optString("category"), name = o.name(),
                     film = o.optString("film"), poster = o.optString("poster"),
-                    bytes = o.optLong("bytes"), sha256 = o.optString("sha256"),
+                    bytes = o.optLong("bytes"), sha256 = o.optString("sha256"), posterSha256 = o.optString("posterSha256"),
                     credit = o.optString("credit").trim().take(80).ifEmpty { null },
                 )
-                if (ID.matches(item.id) && FILM.matches(item.film) && POSTER.matches(item.poster) && SHA.matches(item.sha256) &&
+                if (ID.matches(item.id) && FILM.matches(item.film) && POSTER.matches(item.poster) && SHA.matches(item.sha256) && SHA.matches(item.posterSha256) &&
                     item.bytes in 1..MAX_FILM_BYTES && item.name.isNotEmpty() && none { it.id == item.id }
                 ) add(item)
             }
@@ -94,7 +88,7 @@ object MotionLibrary {
                 if (c.name.isNotEmpty() && items.any { it.category == c.key } && none { it.key == c.key }) add(c)
             }
         }
-        return Index(categories, items.filter { item -> categories.any { it.key == item.category } })
+        return Index(categories, items.filter { item -> categories.any { it.key == item.category } }, root.optInt("rev"))
     }
 
     @Volatile private var cached: Index? = null
@@ -109,7 +103,10 @@ object MotionLibrary {
         val zh = Locale.getDefault().language == "zh"
         val now = SystemClock.elapsedRealtime()
         cached?.takeIf { cachedZh == zh && now - cachedAt < INDEX_FRESH_MS }?.let { return@withContext it }
-        fromAny("index.json") { url -> parse(bytes(context, url, MAX_INDEX_BYTES).decodeToString(), zh) }
+        // The list says what is shown, so only from mirrors that can be believed; the rest is checked against it.
+        Mirrors.gather(Mirrors.all.filter { it.trusted && it.url(Mirrors.MAIN, FOLDER) != null }) { m ->
+            parse(Mirrors.bytes(context, m.url(Mirrors.MAIN, FOLDER + "index.json")!!, MAX_INDEX_BYTES).decodeToString(), zh)
+        }.map { it.value }.maxByOrNull { it.rev }
             ?.also { cached = it; cachedAt = now; cachedZh = zh }
             ?: cached
     }
@@ -118,7 +115,8 @@ object MotionLibrary {
         posters.get(item.poster)?.let { return it }
         return withContext(Dispatchers.IO) {
             fromAny(item.poster) { url ->
-                val data = bytes(context, url, MAX_POSTER_BYTES)
+                val data = Mirrors.bytes(context, url, MAX_POSTER_BYTES)
+                if (hex(MessageDigest.getInstance("SHA-256").digest(data)) != item.posterSha256) throw IOException("not the picture listed")
                 BitmapFactory.decodeByteArray(data, 0, data.size) ?: throw IOException("not a picture")
             }?.also { posters.put(item.poster, it) }
         }
@@ -153,7 +151,7 @@ object MotionLibrary {
                 val digest = MessageDigest.getInstance("SHA-256")
                 var done = 0L
                 part.outputStream().use { out ->
-                    open(context, url) { input ->
+                    Mirrors.open(context, url) { input ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
                             currentCoroutineContext().ensureActive()
@@ -167,7 +165,7 @@ object MotionLibrary {
                         }
                     }
                 }
-                val sum = digest.digest().joinToString("") { "%02x".format(it) }
+                val sum = hex(digest.digest())
                 if (done != item.bytes || sum != item.sha256) throw IOException("not the film listed ($done bytes)")
                 if (!part.renameTo(file)) throw IOException("could not keep the film")
                 file
@@ -201,44 +199,20 @@ object MotionLibrary {
 
     // ---- The web ----
 
+    private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+    /** One mirror after the other, the quickest to have answered first. */
     private suspend fun <T : Any> fromAny(name: String, read: suspend (String) -> T): T? {
-        for (base in BASES) {
+        for (mirror in Mirrors.ordered()) {
+            val url = mirror.url(Mirrors.MAIN, FOLDER + name) ?: continue
             try {
-                return read(base + name)
+                return read(url)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "could not read $base$name", e)
+                Log.w(TAG, "could not read $url", e)
             }
         }
         return null
-    }
-
-    private suspend fun open(context: Context, url: String, read: suspend (InputStream) -> Unit) {
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            LegacyUpdateTls.configure(context.applicationContext, c)
-            c.connectTimeout = 8_000
-            c.readTimeout = 15_000
-            if (c.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${c.responseCode}")
-            c.inputStream.use { read(it) }
-        } finally {
-            c.disconnect()
-        }
-    }
-
-    private suspend fun bytes(context: Context, url: String, max: Int): ByteArray {
-        val out = ByteArrayOutputStream()
-        open(context, url) { input ->
-            val buffer = ByteArray(16 * 1024)
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val n = input.read(buffer)
-                if (n < 0) break
-                if (out.size() + n > max) throw IOException("over $max bytes")
-                out.write(buffer, 0, n)
-            }
-        }
-        return out.toByteArray()
     }
 }

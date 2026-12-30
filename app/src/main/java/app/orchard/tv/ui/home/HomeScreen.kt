@@ -660,7 +660,7 @@ fun HomeScreen(
         when {
             Wallpapers.selectedId == Wallpapers.LIVE -> LiveWallpaper(
                 moving = filmMoves,
-                keep = vm.filmFront && (!vm.screensaverVisible || filmSaver) && overlay != Overlay.Motion,
+                keep = vm.filmFront && (!vm.screensaverVisible || filmSaver) && overlay !is Overlay.Motion,
                 cover = filmCover,
                 hold = filmSaver && vm.filmFront,
                 // Control Center, Personalize and an app's menu on Home leave Home sharp (dimmed,
@@ -679,7 +679,7 @@ fun HomeScreen(
             Wallpapers.isVideo() -> key(Wallpapers.selectedId) {
                 VideoWallpaper(
                     moving = filmMoves,
-                    keep = vm.filmFront && (!vm.screensaverVisible || filmSaver) && overlay != Overlay.Motion,
+                    keep = vm.filmFront && (!vm.screensaverVisible || filmSaver) && overlay !is Overlay.Motion,
                     hold = filmSaver && vm.filmFront,
                     home = homeVideo,
                     standIn = filmStandsIn,
@@ -765,6 +765,18 @@ fun HomeScreen(
                 glassAwaitsStop = Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
                 gridGlass = clipGlass,
             )
+            // "Follow the app": the app in focus on its stage, beside the clock and above the shelf.
+            if (Wallpapers.selectedId == Wallpapers.AUTO && !vm.screensaverVisible) {
+                val room = metrics.topRowY - PlatePadV
+                AppStage(
+                    apps = apps,
+                    index = focusedIndex.coerceAtLeast(0),
+                    centerX = if (AerialSettings.largeClock && AerialSettings.clockRight) 290.dp else 670.dp,
+                    centerY = room * 0.47f,
+                    tileW = minOf(276.dp, room * 0.76f),
+                    alpha = { (1f - scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f) },
+                )
+            }
 
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
@@ -1136,7 +1148,10 @@ fun HomeScreen(
             visible = overlay is Overlay.Motion,
             // Home itself is the best view of it.
             onChosen = { vm.overlay = Overlay.None; vm.notify(motionSet, Glyph.Check) },
-            onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.Motion) },
+            onDismiss = {
+                vm.overlay = if ((vm.overlay as? Overlay.Motion)?.fromPanel == true) Overlay.ControlCenter(focus = ControlCenterFocus.Motion)
+                else Overlay.Wallpaper(WallpaperFocus.Motion)
+            },
         )
 
         WallpaperSheet(
@@ -1147,7 +1162,7 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.ControlCenter(CcPage.Main, focus = ControlCenterFocus.Personalize) },
             hiddenCount = vm.hiddenApps.size,
             onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
-            onMotion = { vm.overlay = Overlay.Motion },
+            onMotion = { vm.overlay = Overlay.Motion() },
             // Locking needs nothing; unlocking, the PIN where one is set.
             onHomeLock = { on ->
                 if (on == AerialSettings.homeLocked) Unit

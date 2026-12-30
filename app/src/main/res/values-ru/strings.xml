@@ -86,7 +86,7 @@
     <string name="st_photo_every_day">Каждый день</string>
     <string name="st_photo_every_hint">Как часто главный экран переходит к следующему фото.</string>
     <string name="wp_photo_note">Ваше фото. Отсканируйте код справа, чтобы прислать ещё с телефона.</string>
-    <string name="wp_auto_note">Свет берётся из обложки выбранного приложения.</string>
+    <string name="wp_auto_note">Выбранное приложение стоит рядом с часами, а фон принимает его цвет.</string>
     <string name="wp_screensaver">Заставка</string>
     <string name="ss_follow_hint">Пока не выбрано, поэтому следует за обоями: аэросъёмка с обоями аэросъёмки, фото с картинкой, начиная с неё. Выберите, чтобы закрепить.</string>
     <string name="ss_aerial">Аэросъёмка</string>
@@ -321,7 +321,6 @@
     <string name="a11y_delete">Удалить</string>
     <string name="cc_about">Об MOMOTV</string>
     <string name="cc_about_update">Обновление</string>
-    <string name="cc_about_latest">Последняя версия</string>
     <string name="cc_about_version">Версия %1$s</string>
     <string name="ss_sleep">Сон</string>
     <string name="ss_sleep_hint">Без заставки: по истечении времени телевизор уходит в режим ожидания, как от кнопки питания. Многие телевизоры потом включаются только кнопкой питания.</string>
@@ -362,4 +361,8 @@
     <string name="ml_unplayable">Этот телевизор не может это воспроизвести.</string>
     <string name="ml_no_room">На телевизоре недостаточно места.</string>
     <string name="ml_set">Живые обои установлены</string>
+    <string name="cc_update_check">Проверить обновления</string>
+    <string name="cc_update_checking">Проверка…</string>
+    <string name="cc_update_is_latest">MOMOTV %s — последняя версия.</string>
+    <string name="cc_update_check_failed">Сервер обновлений недоступен по всем каналам. Проверьте сеть и повторите.</string>
 </resources>

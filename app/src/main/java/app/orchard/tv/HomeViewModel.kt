@@ -68,15 +68,15 @@ sealed interface Overlay {
     data object HiddenApps : Overlay
     data class Wallpaper(val focus: WallpaperFocus = WallpaperFocus.Default) : Overlay
     data class Pin(val mode: PinMode, val onDone: () -> Unit) : Overlay
-    /** The online library of moving wallpapers, from Personalize. */
-    data object Motion : Overlay
+    /** The online library of moving wallpapers. [fromPanel]: opened from Control Center, and closes back to it. */
+    data class Motion(val fromPanel: Boolean = false) : Overlay
     /** Setting up Kids and Elders mode (Restricted), from Personalize. */
     data object Kids : Overlay
 }
 
 enum class CcPage { Main, Inputs, InputSettings, Update, Setup }
 
-enum class ControlCenterFocus { Default, Personalize }
+enum class ControlCenterFocus { Default, Personalize, Motion }
 
 enum class WallpaperFocus { Default, HiddenApps, Motion }
 

@@ -445,10 +445,10 @@ fun WallpaperSheet(
                         // Now the last row that takes focus: bring the note under it into view too.
                         Box(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(scroll.maxValue) } }) {
                             ActionChip(
-                                latest?.let { stringResource(R.string.cc_update_to, it) } ?: stringResource(R.string.cc_about_latest),
+                                latest?.let { stringResource(R.string.cc_update_to, it) } ?: stringResource(R.string.cc_update_check),
                                 Glyph.ChevronRight,
-                                // Nothing newer known: look again now.
-                                onClick = { if (latest != null) onUpdate() else Updates.checkIfStale(force = true) },
+                                // The update page looks for itself as it opens.
+                                onClick = onUpdate,
                             )
                         }
                     }
@@ -508,6 +508,7 @@ private fun WallpaperRows(takeFocus: Boolean) {
     val videosTitle = stringResource(R.string.wp_videos_rotate)
     val list = remember(items, selected, dailyTitle, rotateTitle, videosTitle) {
         buildList {
+            addAll(items.filter { it.kind == WallpaperKind.Auto })
             addAll(items.filter { it.kind == WallpaperKind.Live })
             // Each video on its own, and with two or more one card that plays them in turn (#762).
             val videos = items.filter { it.kind == WallpaperKind.Video && it.id != Wallpapers.VIDEOS }
@@ -520,7 +521,6 @@ private fun WallpaperRows(takeFocus: Boolean) {
             if (photos.size > 1) add(Wallpaper(Wallpapers.ROTATE_PHOTOS, WallpaperKind.Photo, rotateTitle))
             addAll(photos)
             addAll(items.filter { it.kind == WallpaperKind.Builtin && (it.id in Wallpapers.FEATURED_BUILTINS || it.id == selected) })
-            addAll(items.filter { it.kind == WallpaperKind.Auto })
             // The inputs' pictures last: a choice for a home with a set-top box, not the usual one.
             addAll(items.filter { it.kind == WallpaperKind.Source })
         }

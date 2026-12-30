@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.R
 import app.orchard.tv.apps.AppEntry
@@ -321,21 +322,21 @@ private val MiniCorner = 10.dp
 
 /** A small, flat copy of a tile for lists. */
 @Composable
-fun MiniTile(app: AppEntry, focused: Boolean, modifier: Modifier = Modifier) {
+fun MiniTile(app: AppEntry, focused: Boolean, modifier: Modifier = Modifier, corner: Dp = MiniCorner) {
     // As AppTile: the artwork cut to the continuous outline once, in the background, and until then
     // drawn as it is inside the layer's plain rounded clip, which holds the outline.
     var px by remember { mutableStateOf(IntSize.Zero) }
-    val corner = with(LocalDensity.current) { MiniCorner.toPx() }
+    val cornerPx = with(LocalDensity.current) { corner.toPx() }
     val face by produceState<ImageBitmap?>(null, app.art.back, px) {
         if (px.width > 0 && px.height > 0) {
-            value = withContext(Dispatchers.Default) { smoothCut(app.art.back.asAndroidBitmap(), px.width, px.height, corner).asImageBitmap() }
+            value = withContext(Dispatchers.Default) { smoothCut(app.art.back.asAndroidBitmap(), px.width, px.height, cornerPx).asImageBitmap() }
         }
     }
     Canvas(
         modifier
             .onSizeChanged { px = it }
-            .clip(RoundedCornerShape(MiniCorner))
-            .smoothBorder(if (focused) 2.dp else 1.dp, if (focused) Palette.Focus else Palette.Hairline, MiniCorner),
+            .clip(RoundedCornerShape(corner))
+            .smoothBorder(if (focused) 2.dp else 1.dp, if (focused) Palette.Focus else Palette.Hairline, corner),
     ) {
         drawImage(face ?: app.art.back, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
         app.art.fore?.let {

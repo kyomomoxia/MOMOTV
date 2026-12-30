@@ -1,0 +1,37 @@
+{
+  "releases": [
+    {
+      "v": "0.3.0",
+      "zh": [
+        "软件更新：控制中心 → 软件更新，可以手动检查，多条线路自动选最快的",
+        "新壁纸「随应用变色」：选中的应用立在时钟旁边，背景跟着变色",
+        "控制中心重新设计，动态壁纸一步就能打开",
+        "改用固定签名，以后可以直接覆盖升级"
+      ],
+      "en": [
+        "Software update in Control Center, over several download routes",
+        "New wallpaper: the selected app on a stage, in light of its own colour",
+        "Control Center redesigned, with live wallpapers one press away",
+        "A permanent signature: later versions install over this one"
+      ]
+    },
+    {
+      "v": "0.2.0",
+      "zh": [
+        "动态壁纸库：在线试看，设为壁纸的才占用电视空间"
+      ],
+      "en": [
+        "Live wallpaper library: watch online, keep only what you set"
+      ]
+    },
+    {
+      "v": "0.1.0",
+      "zh": [
+        "第一个测试版：不用电脑，一键设为主屏幕"
+      ],
+      "en": [
+        "First test version: one-press setup without a computer"
+      ]
+    }
+  ]
+}

@@ -28,18 +28,15 @@ jobs:
       - name: 准备签名
         if: github.event_name != 'pull_request'
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          MOMOTV_SIGNING: ${{ secrets.MOMOTV_SIGNING }}
         run: |
-          [ -n "$KEYSTORE_BASE64" ] || { echo "没有签名密钥，用调试签名"; exit 0; }
+          [ -n "$MOMOTV_SIGNING" ] || { echo "::warning::没有配置签名密钥 MOMOTV_SIGNING，用临时签名"; exit 0; }
           mkdir -p local
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > local/momotv.jks
-          printf 'storeFile=momotv.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > local/signing.properties
+          printf '%s' "$MOMOTV_SIGNING" | tr -d ' \r\n' | base64 -d | tar -xzf - -C local signing.properties momotv.jks
       - name: 检查壁纸库
         run: |
           python3 tools/wallpaper.py check
+          python3 tools/release_body.py "$(sed -n 's/.*versionName = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts)" > /dev/null
       # Robolectric 在测试时从 Maven 下载安卓系统包（MavenArtifactFetcher → ~/.m2），偶尔会失败：
       # 缓存下来，失败时隔一会儿再试。真正的测试失败重试后仍会失败。
       - uses: actions/cache@v4
@@ -80,7 +77,7 @@ jobs:
     permissions:
       contents: write
     env:
-      SIGNED: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      SIGNED: ${{ secrets.MOMOTV_SIGNING != '' }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -99,12 +96,15 @@ jobs:
             "$version"-test*)
               title="MOMOTV ${version#v} 测试版 ${tag##*-test}"
               files=(out/momotv-*.apk out/SHA256SUMS)
+              python3 tools/release_body.py "${version#v}" test > body.md
               flags=(--prerelease) ;;
             "$version")
-              [ "$SIGNED" = true ] || { echo "::error::正式版需要固定签名，请先配置签名密钥"; exit 1; }
+              [ "$SIGNED" = true ] || { echo "::error::正式版需要固定签名，请先配置签名密钥 MOMOTV_SIGNING"; exit 1; }
               title="MOMOTV ${version#v}"
-              files=(out/momotv-*.apk out/version.txt out/SHA256SUMS)
-              flags=(--prerelease=false) ;;
+              cp release/notes.json out/
+              files=(out/momotv-*.apk out/version.txt out/notes.json out/SHA256SUMS)
+              python3 tools/release_body.py "${version#v}" > body.md
+              flags=(--prerelease=false --latest) ;;
             *) echo "::error::标签 $tag 和版本 $version 对不上"; exit 1 ;;
           esac
           # 在网页上点「发布」时 Release 已经建好，这里把安装包补上去。
@@ -112,4 +112,21 @@ jobs:
             gh release create "$tag" --title "$title" --notes "" "${flags[@]}"
           fi
           gh release upload "$tag" "${files[@]}" --clobber
-          case "$tag" in *-test*) gh release edit "$tag" --title "$title" --notes-file .github/release-test.md "${flags[@]}" ;; esac
+          gh release edit "$tag" --title "$title" --notes-file body.md "${flags[@]}"
+      # 电视检查更新读的是 dist 分支：只放最新正式版，经 jsDelivr 等线路在国内也能下载。
+      - name: 发布到更新线路
+        if: ${{ !contains(github.ref_name, '-test') }}
+        run: |
+          cd out && rm -f SHA256SUMS
+          git init -q -b dist && git add -A
+          git -c user.name="MOMOTV" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "$GITHUB_REF_NAME"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" dist
+          for f in version.txt notes.json momotv-standard.apk momotv-guard.apk; do curl -fsS -m 30 "https://purge.jsdelivr.net/gh/$GH_REPO@dist/$f" > /dev/null || echo "::warning::没能刷新 $f 的缓存"; done
+      - name: 看看哪些线路能用
+        if: ${{ !contains(github.ref_name, '-test') }}
+        run: |
+          size=$(stat -c %s out/momotv-standard.apk)
+          for b in cdn.jsdmirror.com/gh/$GH_REPO@dist testingcf.jsdelivr.net/gh/$GH_REPO@dist fastly.jsdelivr.net/gh/$GH_REPO@dist gcore.jsdelivr.net/gh/$GH_REPO@dist cdn.jsdelivr.net/gh/$GH_REPO@dist raw.githubusercontent.com/$GH_REPO/dist gh-proxy.com/https://raw.githubusercontent.com/$GH_REPO/dist; do
+            v=$(curl -sL -m 20 "https://$b/version.txt" | head -c 40 | tr -d '\r\n'); n=$(curl -sL -m 60 -o /dev/null -w '%{http_code} %{size_download}' "https://$b/momotv-standard.apk")
+            echo "${b%%/*}: 版本 $v，安装包 $n（应为 200 $size）"
+          done

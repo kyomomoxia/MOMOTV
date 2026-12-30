@@ -21,6 +21,8 @@ internal class UpdateCheck(
     private val log: (String) -> Unit,
     private val wallTime: () -> Long = System::currentTimeMillis,
     private val elapsedTime: () -> Long = SystemClock::elapsedRealtime,
+    /** null as a check starts, then whether it reached the version. */
+    private val onState: (Boolean?) -> Unit = {},
 ) {
     companion object {
         const val MAX_AGE_MS = 3 * 60 * 60 * 1000L
@@ -94,12 +96,14 @@ internal class UpdateCheck(
         attemptedAt = wallTime()
         attemptedElapsed = now
         record("$source started")
+        onState(null)
         scope.launch {
             try {
                 val latest = read().trim().removePrefix("v")
                 if (!latest.matches(Regex("\\d+(\\.\\d+)*"))) throw InvalidVersionResponse()
                 save(latest, wallTime())
                 failures = 0
+                onState(true)
                 result = "success version=$latest"
             } catch (e: CancellationException) {
                 result = "cancelled"
@@ -107,6 +111,7 @@ internal class UpdateCheck(
             } catch (e: Exception) {
                 val delay = RETRY_DELAYS[failures.coerceAtMost(RETRY_DELAYS.lastIndex)]
                 failures = (failures + 1).coerceAtMost(RETRY_DELAYS.size)
+                onState(false)
                 retryAt = elapsedTime() + delay
                 // Exception messages can contain network addresses; report types, not payloads.
                 result = if (e is InvalidVersionResponse) "failed invalid version response"

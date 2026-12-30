@@ -74,7 +74,7 @@ enum class ScreensaverMode(val key: String) {
  *   eight and the one selected by date are kept; "daily:latest" follows the newest.
  * - Photos: pictures uploaded from a phone through the setup page ([PhoneServer]). "photos:rotate"
  *   shows a different one of them each day (issue #27).
- * - Auto: the previous behaviour, light taken from the focused app's artwork.
+ * - Auto: the focused app on a stage, in light of its own colour (ui/home/AppStage.kt). The default.
  * - Live: Apple's aerial films, moving once Home has sat still a while (ui/home/LiveWallpaper.kt).
  *   Its picture is the frame the film last stopped on, so the glass and the grid match it.
  * - Video: the owner's own films, sent from the phone (ScreensaverVideos), moving the same way
@@ -211,7 +211,7 @@ object Wallpapers {
         started = true
         app = context.applicationContext
         measure(context).let { (w, h) -> screenW = w; screenH = h }
-        selectedId = (prefs.getString("selected", LATEST_DAILY) ?: LATEST_DAILY)
+        selectedId = (prefs.getString("selected", AUTO) ?: AUTO)
             // A built-in wallpaper from before the Mac-style set: its nearest one now.
             .let { if (it.startsWith("grad:")) "grad:" + Gradients.currentKey(it.removePrefix("grad:")) else it }
         chosenScreensaver = when (val key = prefs.getString("screensaver", null)) {
@@ -878,7 +878,7 @@ object Wallpapers {
         val photos = (photoDir.listFiles { f -> f.extension == "jpg" } ?: emptyArray())
             .sortedByDescending { it.lastModified() }
             .map { Wallpaper("photo:${it.nameWithoutExtension}", WallpaperKind.Photo, if (zh) "我的照片" else "My Photo") }
-        val auto = Wallpaper(AUTO, WallpaperKind.Auto, if (zh) "跟随 App" else "Follow App")
+        val auto = Wallpaper(AUTO, WallpaperKind.Auto, if (zh) "随应用变色" else "Follow the App")
         val live = Wallpaper(LIVE, WallpaperKind.Live, if (zh) "航拍" else "Aerial")
         // All of them in turn, then each on its own (#762); the pickers show the first only for two or more.
         val films = ScreensaverVideos.all(app)

@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import app.orchard.tv.BuildConfig
+import app.orchard.tv.web.Mirrors
 import app.orchard.tv.guard.GuardSetup
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.system.HomeStatus
@@ -39,7 +40,7 @@ import java.util.Locale
 /**
  * Whether a newer release is out (issues #24, #76). Most owners stay on the version they installed
  * and report bugs fixed long ago. MOMOTV reads the latest release's tag from
- * its GitHub releases; Control Center then names the new version and says
+ * whichever [Mirrors] answer; Control Center then names the new version and says
  * how to update. Nothing is downloaded or installed in the background: only when the owner picks
  * "Download and Install" does Aerial fetch the new APK and hand it to the system installer
  * ([install]).
@@ -50,8 +51,6 @@ import java.util.Locale
 object Updates {
     private const val TAG = "AerialUpdates"
     private const val PREFS = "updates"
-    private const val VERSION_URL = "https://github.com/kyomomoxia/MOMOTV/releases/latest/download/version.txt"
-    private const val NOTES_URL = "https://github.com/kyomomoxia/MOMOTV/releases/latest/download/notes.json"
 
     /**
      * A source that delivers less than [STALL_BYTES] in [STALL_MS] is given up for the next one
@@ -77,6 +76,11 @@ object Updates {
     var notes by mutableStateOf<List<ReleaseNotes>>(emptyList()); private set
     private var readingNotes = false
 
+    /** How the last look for a new version went, for the page that offers one. */
+    enum class Check { Idle, Checking, Latest, Failed }
+
+    var check by mutableStateOf(Check.Idle); private set
+
     /** Where an install started from Control Center has got to. */
     var install by mutableStateOf<Install>(Install.Idle); private set
 
@@ -95,13 +99,14 @@ object Updates {
         checker = UpdateCheck(
             scope = scope,
             lastSuccess = { prefs.getLong("checked_at", 0) },
-            read = { withContext(Dispatchers.IO) { read(VERSION_URL) } },
+            read = { latestVersion() },
             save = { latest, checkedAt ->
                 prefs.edit { putString("latest", latest); putLong("checked_at", checkedAt) }
                 available = latest.takeIf { newer(it, current) }
                 loadNotes()
             },
             log = { Log.i(TAG, it); DiagLog.i("update check: $it") },
+            onState = { check = when (it) { null -> Check.Checking; true -> Check.Latest; false -> Check.Failed } },
         )
         loadNotes()
         // A download left from an install that has since finished or been given up.
@@ -148,7 +153,7 @@ object Updates {
         if (readingNotes) return
         readingNotes = true
         scope.launch {
-            val json = runCatching { withContext(Dispatchers.IO) { read(NOTES_URL) } }
+            val json = runCatching { readNotes(latest) }
                 .onFailure { Log.i(TAG, "release notes: ${it.javaClass.simpleName}") }.getOrNull()
             readingNotes = false
             val parsed = json?.let { runCatching { ReleaseNotesParser.parse(it, current, latest, zh) }.getOrNull() }
@@ -170,32 +175,30 @@ object Updates {
         return false
     }
 
-    private fun read(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        LegacyUpdateTls.configure(appContext, c)
-        c.connectTimeout = 8_000
-        c.readTimeout = 10_000
-        return try {
-            c.inputStream.use { readBounded(it, MAX_TEXT_BYTES).decodeToString() }
-        } finally {
-            c.disconnect()
-        }
-    }
-
     private const val MAX_TEXT_BYTES = 512 * 1024
 
-    private fun readBounded(input: java.io.InputStream, maxBytes: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(8 * 1024)
-        var total = 0
-        while (true) {
-            val n = input.read(buf)
-            if (n < 0) break
-            total += n
-            if (total > maxBytes) error("response exceeded $maxBytes bytes")
-            out.write(buf, 0, n)
+    private suspend fun textOf(mirror: Mirrors.Mirror, path: String): String =
+        Mirrors.bytes(appContext, mirror.url(Mirrors.DIST, path) ?: throw java.io.IOException("not there"), MAX_TEXT_BYTES).decodeToString()
+
+    /**
+     * The newest version any mirror knows of: copies can be hours behind. One run by a stranger is
+     * only believed where no other answered, and even then the APK's signature decides.
+     */
+    private suspend fun latestVersion(): String {
+        val replies = Mirrors.gather { m ->
+            textOf(m, "version.txt").trim().removePrefix("v").also { require(it.matches(Regex("\\d+(\\.\\d+)*"))) { "not a version" } }
         }
-        return out.toByteArray()
+        return newestOf(replies.map { it.mirror.trusted to it.value }) ?: throw java.io.IOException("no mirror answered")
+    }
+
+    internal fun newestOf(answers: List<Pair<Boolean, String>>): String? =
+        answers.filter { it.first }.ifEmpty { answers }.map { it.second }.maxWithOrNull { a, b -> if (newer(a, b)) 1 else if (newer(b, a)) -1 else 0 }
+
+    /** Notes that have [latest] in them already, from a mirror that may be believed. */
+    private suspend fun readNotes(latest: String): String {
+        val replies = Mirrors.gather(Mirrors.all.filter { it.trusted }) { textOf(it, "notes.json") }
+        return replies.map { it.value }.firstOrNull { json -> runCatching { ReleaseNotesParser.parse(json, current, latest, true).any { it.version == latest } }.getOrDefault(false) }
+            ?: throw java.io.IOException("no notes for $latest")
     }
 
     // ---- Installing the new version from Control Center ----
@@ -646,7 +649,7 @@ object Updates {
      */
     @Volatile var testApk: File? = null
 
-    /** From MOMOTV's GitHub releases; a mirror reachable in China can be added in front. Returns the APK's info once it parses. */
+    /** From the [Mirrors], one after the other. Returns the APK's info once it parses. */
     private suspend fun downloadFrom(context: Context, file: File): PackageInfo? {
         testApk?.takeIf { it.isFile }?.let { test ->
             file.parentFile?.mkdirs()
@@ -655,17 +658,19 @@ object Updates {
             return verify(context, file)
         }
         val name = "momotv-${BuildConfig.FLAVOR}.apk"
-        val sources = listOf(
-            "https://github.com/kyomomoxia/MOMOTV/releases/latest/download/$name",
-        )
-        for (url in sources) {
+        // Kept to say what is wrong with it (another signature, no newer) when nothing better came.
+        var last: PackageInfo? = null
+        // The quickest to answer the version check first. A mirror still holding the last release's
+        // APK gives one that is no newer: on to the next, not "try again later".
+        for (mirror in Mirrors.ordered()) {
+            val url = mirror.url(Mirrors.DIST, name) ?: continue
             val ok = runCatching { download(url, file) }
                 .onFailure { Log.w(TAG, "could not download $url", it) }
                 .isSuccess
-            if (ok) verify(context, file)?.let { return it }
-            file.delete()
+            if (ok) verify(context, file)?.let { if (sameSigner(context, it) && versionCode(it) > BuildConfig.VERSION_CODE) return it else last = it }
+            if (last == null) file.delete()
         }
-        return null
+        return last
     }
 
     private suspend fun download(url: String, file: File) {

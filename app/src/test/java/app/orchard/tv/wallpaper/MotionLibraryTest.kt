@@ -17,7 +17,7 @@ class MotionLibraryTest {
     private fun item(
         id: String = "lake", category: String = "scenery", film: String = "lake.mp4", poster: String = "lake.jpg",
         bytes: Long = 1000, sha256: String = sha, zh: String = "湖", more: String = "",
-    ) = """{"id":"$id","category":"$category","zh":"$zh","en":"Lake","film":"$film","poster":"$poster","bytes":$bytes,"sha256":"$sha256"$more}"""
+    ) = """{"id":"$id","category":"$category","zh":"$zh","en":"Lake","film":"$film","poster":"$poster","bytes":$bytes,"sha256":"$sha256","posterSha256":"$sha"$more}"""
     private fun index(vararg items: String) =
         """{"categories":[{"key":"scenery","zh":"风景","en":"Scenery"},{"key":"cars","zh":"跑车","en":"Cars"}],"items":[${items.joinToString(",")}]}"""
 

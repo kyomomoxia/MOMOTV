@@ -1,4 +1,5 @@
 {
+  "rev": 5,
   "categories": [
     {
       "key": "scenery",
@@ -42,7 +43,8 @@
       "bytes": 6655880,
       "sha256": "5adde7ac4ac41aca74e4b478fb63895d2269b8eec25a9a7bf89fee7f08e995b2",
       "source": "刘默KYOMOMO·MOMOTV原创",
-      "license": "MIT"
+      "license": "MIT",
+      "posterSha256": "0ec4220e53563630961097816ee71c6492ada41d037e3a187a3e5b07a9466ab0"
     },
     {
       "id": "neon-drive",
@@ -54,7 +56,8 @@
       "bytes": 3379738,
       "sha256": "6ec22c7cac1c58ac2fe19d1526caab62608a9eeafb71e250379c83ef11a233f7",
       "source": "刘默KYOMOMO·MOMOTV原创",
-      "license": "MIT"
+      "license": "MIT",
+      "posterSha256": "894e68a3a14d4dcefc4495fda48b1746680ce492e638979b953e5403d034ea66"
     },
     {
       "id": "pixel-cat",
@@ -66,7 +69,8 @@
       "bytes": 2109538,
       "sha256": "cb736301c919426da0782ead9147c2b8533ab8b7ebe12f6e709383553ebebec7",
       "source": "刘默KYOMOMO·MOMOTV原创",
-      "license": "MIT"
+      "license": "MIT",
+      "posterSha256": "702064fc1b8d4f3df7fb53597c2555666cb2bef9a7b8aa2ce00234f80d2e7f21"
     },
     {
       "id": "cloud-sea",
@@ -78,7 +82,8 @@
       "bytes": 4141975,
       "sha256": "99edabf6e8d192c723b752d0bec7d3d6a9327b8e0707b0085239236dc391d95e",
       "source": "刘默KYOMOMO·MOMOTV原创",
-      "license": "MIT"
+      "license": "MIT",
+      "posterSha256": "8de3643b87d6854a1f67af2922550544db0fafb94c391fa55fa6053058f858a0"
     }
   ]
 }

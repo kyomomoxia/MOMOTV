@@ -47,11 +47,12 @@ def add(a):
                     '-map_metadata', '-1', '-movflags', '+faststart', str(film)], check=True)
     at = float(probe(film)['format']['duration']) * a.at
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(at), '-i', str(film), '-frames:v', '1', '-vf', 'scale=640:-2:flags=lanczos', '-q:v', '4', str(poster)], check=True)
-    item = dict(id=a.id, category=a.category, zh=a.zh, en=a.en, film=film.name, poster=poster.name, bytes=film.stat().st_size, sha256=digest(film), source=a.source, license=a.license)
+    item = dict(id=a.id, category=a.category, zh=a.zh, en=a.en, film=film.name, poster=poster.name, bytes=film.stat().st_size, sha256=digest(film), posterSha256=digest(poster), source=a.source, license=a.license)
     if a.credit: item['credit'] = a.credit
     old = [i for i, x in enumerate(index['items']) if x['id'] == a.id]
     if old: index['items'][old[0]] = item
     else: index['items'].append(item)
+    index['rev'] = index.get('rev', 0) + 1
     INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=2) + '\n')
     print(f"{a.id}: {item['bytes'] / 1e6:.1f} MB")
 
@@ -68,6 +69,7 @@ def check(_=None):
         if i['category'] not in keys: wrong.append(f"{i['id']}: no category {i['category']}")
         if not film.is_file() or not poster.is_file(): wrong.append(f"{i['id']}: file missing"); continue
         if film.stat().st_size != i['bytes'] or digest(film) != i['sha256']: wrong.append(f"{i['id']}: not the film listed")
+        if digest(poster) != i['posterSha256']: wrong.append(f"{i['id']}: not the picture listed")
         if i['bytes'] > MAX: wrong.append(f"{i['id']}: over {MAX >> 20} MB")
     wrong += [f'{f.name}: not in the list' for f in DIR.iterdir() if f.name not in named]
     if wrong: sys.exit('\n'.join(wrong))

@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import app.orchard.tv.ui.components.smoothBackground
+import app.orchard.tv.ui.components.smoothBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -73,6 +74,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -285,6 +287,7 @@ private fun MainPage(
     PollBrightness(vm, notches != null, poll)
     val first = remember { FocusRequester() }
     val personalizeFocus = remember { FocusRequester() }
+    val motionFocus = remember { FocusRequester() }
     val networkFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     // The buttons share one row above a panel-wide slider, so focus searching up from it has three
@@ -306,6 +309,7 @@ private fun MainPage(
         withFrameNanos { }
         runCatching {
             if (focus == ControlCenterFocus.Personalize) personalizeFocus.requestFocus()
+            else if (focus == ControlCenterFocus.Motion) motionFocus.requestFocus()
             else first.requestFocus()
         }
     }
@@ -387,13 +391,15 @@ private fun MainPage(
                 onClick = { Restricted.start(); vm.overlay = Overlay.None },
             )
         }
-        // How Home looks (wallpaper, screensaver, focus style, hidden apps, weather) lives in one place.
-        MenuRow(
-            Glyph.Photo,
-            stringResource(R.string.cc_personalize),
-            focusRequester = personalizeFocus,
-            onClick = { vm.overlay = Overlay.Wallpaper() },
-        )
+        // The one thing people come looking for: in colour, the width of the panel.
+        MotionCard(motionFocus) { vm.overlay = Overlay.Motion(fromPanel = true) }
+        Spacer(Modifier.height(8.dp))
+        // How Home looks lives in one place, and so does the version.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PanelTile(Glyph.Photo, stringResource(R.string.cc_personalize), Modifier.weight(1f), focusRequester = personalizeFocus) { vm.overlay = Overlay.Wallpaper() }
+            PanelTile(Glyph.Download, stringResource(R.string.cc_about_update), Modifier.weight(1f), dot = Updates.available != null) { vm.overlay = Overlay.ControlCenter(CcPage.Update) }
+        }
+        Spacer(Modifier.height(4.dp))
         // What the TV opens when switched on: easy to forget, and puzzling when it happens.
         vm.bootTargetLabel()?.let { name ->
             MenuRow(
@@ -414,18 +420,6 @@ private fun MainPage(
         // Installed from the APK alone: how to finish, on the TV or with a computer.
         if (vm.homeStatus == HomeStatus.NotDefault) {
             MenuRow(Glyph.Shield, stringResource(R.string.cc_setup_title), onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Setup) }, trailing = "›")
-        }
-
-        // Only when there is a new version (issue #1606): the version, the home status and the
-        // update check live at the bottom of Personalize, so this page holds controls only.
-        Updates.available?.let { latest ->
-            MenuRow(
-                Glyph.Download,
-                stringResource(R.string.cc_update_to, latest),
-                onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Update) },
-                dot = Palette.Blue,
-                trailing = "›",
-            )
         }
     }
 }
@@ -448,6 +442,9 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
     }
     DisposableEffect(Unit) { onDispose { Updates.resetInstall() } }
     val canInstall = remember { Updates.canInstall(context) }
+    val newer = Updates.available
+    // Opened to look for a new version: look now, however recently Home did.
+    LaunchedEffect(Unit) { if (Updates.available == null) Updates.checkIfStale(force = true) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(Unit) {
         val url = "https://github.com/kyomomoxia/MOMOTV/releases/latest"
@@ -455,11 +452,18 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
     }
     Column {
         MenuRow(
-            Glyph.ChevronLeft, stringResource(R.string.cc_update_title, Updates.available ?: Updates.current),
-            focusRequester = if (canInstall) null else first,
+            Glyph.ChevronLeft, stringResource(R.string.cc_update_title, newer ?: Updates.current),
+            focusRequester = if (canInstall || newer == null) null else first,
             onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Main) },
         )
-        if (canInstall) {
+        if (newer == null) {
+            MenuRow(
+                Glyph.Download,
+                stringResource(if (Updates.check == Updates.Check.Checking) R.string.cc_update_checking else R.string.cc_update_check),
+                focusRequester = first,
+                onClick = { Updates.checkIfStale(force = true) },
+            )
+        } else if (canInstall) {
             val state = Updates.install
             MenuRow(
                 Glyph.Download,
@@ -487,7 +491,11 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
                         Updates.Failure.NotNewer -> R.string.cc_update_failed_older
                     },
                 )
-                else -> stringResource(R.string.cc_update_current, Updates.current)
+                else -> when {
+                    newer == null && Updates.check == Updates.Check.Latest -> stringResource(R.string.cc_update_is_latest, Updates.current)
+                    newer == null && Updates.check == Updates.Check.Failed -> stringResource(R.string.cc_update_check_failed)
+                    else -> stringResource(R.string.cc_update_current, Updates.current)
+                }
             }
             BasicText(status, style = Type.Caption)
         }
@@ -646,6 +654,52 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
             guard?.let { MenuRow(Glyph.Shield, stringResource(R.string.cc_setup_guard), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_guard_where) + " ›") }
             home?.let { MenuRow(Glyph.Check, stringResource(R.string.cc_setup_home), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = "›") }
             revival?.let { MenuRow(Glyph.Moon, stringResource(R.string.cc_setup_revival), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_revival_where) + " ›") }
+        }
+    }
+}
+
+/** The way to the moving wallpapers: a card in MOMOTV's own colours. */
+@Composable
+private fun MotionCard(focusRequester: FocusRequester, onClick: () -> Unit) {
+    val colors = remember { listOf(Color(0xFFFFA36E), Color(0xFFFF6F7D), Color(0xFFB64BB0)) }
+    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.03f, modifier = Modifier.fillMaxWidth()) { state ->
+        Row(
+            Modifier.fillMaxWidth().height(52.dp).smoothBackground(Color.Transparent, 18.dp).clip(RoundedCornerShape(18.dp))
+                .drawBehind { drawRect(Brush.linearGradient(colors)) }
+                .smoothBorder(if (state.focused) 3.dp else 1.dp, if (state.focused) Palette.Focus else Palette.Hairline, 18.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlyphIcon(Glyph.Play, Color.White, 18.dp)
+            Spacer(Modifier.width(10.dp))
+            BasicText(stringResource(R.string.ml_title), style = Type.Headline, modifier = Modifier.weight(1f), maxLines = 1)
+            GlyphIcon(Glyph.ChevronRight, Color.White, 18.dp)
+        }
+    }
+}
+
+/** Half the panel's width: a glyph and a word, white when focused. */
+@Composable
+private fun PanelTile(
+    glyph: Glyph,
+    label: String,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    /** Something new behind it. */
+    dot: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.04f, modifier = modifier) { state ->
+        val bg by animateColorAsState(if (state.focused) Palette.Focus else Palette.Fill, tween(140, easing = Motion.EaseOut), label = "tile-bg")
+        val fg = if (state.focused) Palette.OnFocus else Palette.Label
+        Row(
+            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(16.dp)).drawBehind { drawRect(bg) }.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlyphIcon(glyph, fg, 16.dp)
+            Spacer(Modifier.width(8.dp))
+            BasicText(label, style = Type.Body.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (dot) Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.Blue))
         }
     }
 }
