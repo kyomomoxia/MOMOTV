@@ -522,6 +522,8 @@ fun WallpaperSheet(
                 .fillMaxSize()
                 .consumeTaps()
                 // Glass made from the wallpaper itself, opaque: the app grid must not show through.
+                // In "Follow App" mode the glass is only a tint, so there is a floor under it.
+                .background(Color(0xFF0A0C12))
                 .liquidGlass(0.dp)
                 .background(Color.Black.copy(alpha = 0.34f))
                 .padding(start = 48.dp, end = 44.dp, top = 40.dp),

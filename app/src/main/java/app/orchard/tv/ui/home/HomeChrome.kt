@@ -740,7 +740,7 @@ fun ShelfClock(
             val age = Weather.hoursOld(w, atMs)?.let { stringResource(R.string.weather_hours_ago, it) }
             val temperature = stringResource(R.string.weather_temperature, w.celsius)
             val detail = listOfNotNull(stringResource(conditionName(w.kind)), range, age).joinToString("  ·  ")
-            Row(aside.padding(top = 17.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
+            Row(aside.padding(top = 21.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(glyphFor(w), Color.White, 20.dp, Modifier.padding(end = 8.dp))
                 BasicText(
                     buildAnnotatedString {
