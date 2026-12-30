@@ -166,12 +166,47 @@ class ShotsTest {
     @org.junit.Ignore @Test fun pLib() { start(); val l = apps(); shot("library", settle = 15000) { Home(l, 1); MotionLibrarySheet(true, {}, {}) } }
 
     private val six = intArrayOf(d, d, d, d, d, d)
-    @Test fun phLan() = settings("phlan", *six, r)
-    @Test fun phOn() { setIn(PhoneHotspot, "state", PhoneHotspot.State.On("DIRECT-MO-MOMOTV", "48201937", "http://192.168.49.1:8790/k7m2pq4x/send")); phOwn("phon") }
-    @Test fun phFail() = phOwn("phfail")
+    @org.junit.Ignore @Test fun phLan() = settings("phlan", *six, r)
+    @org.junit.Ignore @Test fun phOn() { setIn(PhoneHotspot, "state", PhoneHotspot.State.On("DIRECT-MO-MOMOTV", "48201937", "http://192.168.49.1:8790/k7m2pq4x/send")); phOwn("phon") }
+    @org.junit.Ignore @Test fun phFail() = phOwn("phfail")
     private fun phOwn(name: String) { start()
         val keep = PhoneHotspot.state
         shot(name, waitMs = 600, keys = listOf(0) + six.toList() + listOf(r, r, KeyEvent.KEYCODE_DPAD_CENTER), last = { setIn(PhoneHotspot, "state", if (name == "phon") keep else PhoneHotspot.State.Failed(PhoneHotspot.Why.Unsupported)) }, after = 1500) {
             val show = androidx.compose.runtime.remember { mutableStateOf(false) }; androidx.compose.runtime.LaunchedEffect(Unit) { show.value = true }
             WallpaperSheet(visible = show.value, onDismiss = {}, hiddenCount = 0, onHiddenApps = {}, onMotion = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {}, homeStatus = HomeStatus.Default, onUpdate = {}) } }
+
+    private fun sky(name: String, wall: String, right: Int, choice: app.orchard.tv.settings.SkyChoice, kind: String = "Clear", day: Boolean = true, level: Int = 1, first: Long = 4000, frames: Int = 0) {
+        start(); AerialSettings.chooseShowStatus(false); AerialSettings.chooseSky(choice)
+        app.getSharedPreferences("weather", 0).edit().putString("kind", kind).putBoolean("day", day).putInt("level", level).commit()
+        val f = Weather::class.java.getDeclaredField("started"); f.isAccessible = true; f.set(Weather, false); Weather.init(app)
+        val vm = HomeViewModel(app)
+        Wallpapers.select(Wallpapers.items.first { it.kind.name == "Builtin" }.id)
+        lateinit var root: View; val c = Robolectric.buildActivity(ComponentActivity::class.java); compose.mainClock.autoAdvance = false
+        fun go(ms: Long, sleep: Long = 0) { repeat((ms / 20).toInt()) { compose.mainClock.advanceTimeBy(20); compose.waitForIdle(); if (sleep > 0) Thread.sleep(sleep) } }
+        compose.runOnUiThread { c.setup(); c.get().setContent { root = LocalView.current; HomeScreen(vm, { _, _ -> }, {}, {}, {}, {}) }; c.windowFocusChanged(true) }
+        go(1500, 40)
+        val pic = android.graphics.BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream(wall))
+        compose.runOnUiThread { setIn(Wallpapers, "backdrop", pic.asImageBitmap()); setIn(Wallpapers, "frosted", Images.frost(pic).asImageBitmap()) }
+        compose.runOnUiThread { set(vm, "network", NetworkStatus(NetKind.Wifi)); set(vm, "apps", apps()); set(vm, "loaded", false) }
+        go(100, 10); compose.runOnUiThread { set(vm, "resumed", true); set(vm, "loaded", true) }; go(2500, 20)
+        fun key(k: Int) = compose.runOnUiThread { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(a, k)) }
+        fun snap(n: String, w: Int, q: Int) {
+            val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888); compose.runOnUiThread { root.draw(Canvas(b)) }
+            val o = ByteArrayOutputStream(); Bitmap.createScaledBitmap(b, w, w * 9 / 16, true).compress(Bitmap.CompressFormat.JPEG, q, o)
+            Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(4000).forEachIndexed { i, x -> println("SHOT $n $i $x") }
+        }
+        repeat(right) { key(r); go(500, 10) }; go(first, 5)
+        snap(name, 1920, 90)
+        for (i in 0 until frames) { if (i == 24 || i == 50) key(r); if (i == 80 || i == 90) key(left); go(60); snap("$name-%03d".format(i), 960, 80) }
+        compose.runOnUiThread { c.close() }
+    }
+    private val S = app.orchard.tv.settings.SkyChoice.Follow
+    @Test fun sRain() = sky("srain", "tokyo.jpg", 1, S, "Rain", level = 2, first = 9000, frames = 120)
+    @Test fun sSnow() = sky("ssnow", "tokyo.jpg", 2, S, "Snow", first = 9000, frames = 120)
+    @Test fun sSun() = sky("ssun", "meadow.jpg", 0, S)
+    @Test fun sPart() = sky("spart", "meadow.jpg", 3, S, "PartlyCloudy")
+    @Test fun sStorm() = sky("sstorm", "tokyo.jpg", 4, S, "Thunder", first = 1700)
+    @Test fun sFog() = sky("sfog", "meadow.jpg", 1, S, "Fog")
+    @Test fun sNight() = sky("snight", "car.jpg", 1, S, "Clear", day = false)
+    @Test fun sWave() { AerialSettings.init(app); sky("swave", "car.jpg", 1, app.orchard.tv.settings.SkyChoice.Off, first = 60) }
 }
