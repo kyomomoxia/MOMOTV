@@ -396,7 +396,7 @@ private fun MainPage(
         Spacer(Modifier.height(8.dp))
         // How Home looks lives in one place, and so does the version.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PanelTile(Glyph.Photo, stringResource(R.string.cc_personalize), Modifier.weight(1f), focusRequester = personalizeFocus) { vm.overlay = Overlay.Wallpaper() }
+            PanelTile(Glyph.Switches, stringResource(R.string.cc_personalize), Modifier.weight(1f), focusRequester = personalizeFocus) { vm.overlay = Overlay.Wallpaper() }
             PanelTile(Glyph.Download, stringResource(R.string.cc_about_update), Modifier.weight(1f), dot = Updates.available != null) { vm.overlay = Overlay.ControlCenter(CcPage.Update) }
         }
         Spacer(Modifier.height(4.dp))

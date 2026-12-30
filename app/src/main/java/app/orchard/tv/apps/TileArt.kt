@@ -99,9 +99,11 @@ object TileArtFactory {
      * Sizes the artwork for AerialSettings.homeColumns; true when that changed it, and the tiles
      * want drawing again. 176dp: the 147dp tile of five a row at its 1.15× focus scale, with a
      * little to spare; 222dp the 187dp one of four. Six a row stays at five's: it is smaller still.
+     * 282dp where the TV has the memory: the app on the "follow the app" stage (AppStage) is that
+     * large, and drawn from a tile's artwork it was soft.
      */
     fun fitColumns(): Boolean {
-        val dp = if (AerialSettings.homeColumns == 4) 222 else 176
+        val dp = if (!AerialSettings.lite) 282 else if (AerialSettings.homeColumns == 4) 222 else 176
         val w = (dp * density).roundToInt().coerceIn(352, 888)
         if (w == W) return false
         W = w

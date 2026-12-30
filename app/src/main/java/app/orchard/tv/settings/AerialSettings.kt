@@ -70,6 +70,15 @@ enum class ClockHours(val key: String) {
 }
 
 /** Aerial's own preferences. Compose state, written on the main thread only. */
+/** What a tile does as focus comes to it along a row (AppTile). [Sweep]: light runs across it, and it turns in from where focus came. */
+enum class SwitchEffect(val key: String) {
+    Sweep("sweep"), Bounce("bounce"), Calm("calm");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Sweep
+    }
+}
+
 object AerialSettings {
     private const val PREFS = "settings"
     private var started = false
@@ -154,7 +163,15 @@ object AerialSettings {
     var clockRight by mutableStateOf(false); private set
 
     /** The date and weather over a big clock above the top row, instead of one small line in the corner. */
-    var largeClock by mutableStateOf(false); private set
+    var largeClock by mutableStateOf(true); private set
+
+    /** "Good evening" over the large clock. */
+    var greeting by mutableStateOf(true); private set
+
+    /** The network's speed and the free memory, beside the status pill. */
+    var showStatus by mutableStateOf(false); private set
+
+    var switchEffect by mutableStateOf(SwitchEffect.Sweep); private set
 
     /**
      * How often "My Photos, in turn" moves to the next photo, in minutes; a day (1440) unless the
@@ -253,7 +270,9 @@ object AerialSettings {
         peekNextRow = prefs.getBoolean("peek_next_row", true)
         chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMNS } ?: DEFAULT_HOME_COLUMNS
         clockRight = prefs.getBoolean("clock_right", false)
-        largeClock = prefs.getBoolean("large_clock", false)
+        largeClock = prefs.getBoolean("large_clock", true)
+        greeting = prefs.getBoolean("greeting", true)
+        switchEffect = SwitchEffect.of(prefs.getString("switch_effect", null))
         clockHours = ClockHours.of(prefs.getString("clock_hours", null))
         homeLocked = prefs.getBoolean("home_locked", false)
         photoMinutes = prefs.getInt("photo_minutes", DAY_MINUTES).takeIf { it in PHOTO_MINUTES } ?: DAY_MINUTES
@@ -274,6 +293,8 @@ object AerialSettings {
         aerialQuality = AerialQuality.of(prefs.getString("aerial_quality", null))
         effects = Effects.of(prefs.getString("effects", null))
         lowEnd = DeviceClass.lowEnd(app)
+        // It draws every few seconds, so not unasked on a TV short of everything.
+        showStatus = prefs.getBoolean("show_status", !lowEnd)
     }
 
     fun chooseBootSource(id: String?) {
@@ -352,6 +373,21 @@ object AerialSettings {
     fun chooseLargeClock(on: Boolean) {
         largeClock = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("large_clock", on) }
+    }
+
+    fun chooseGreeting(on: Boolean) {
+        greeting = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("greeting", on) }
+    }
+
+    fun chooseShowStatus(on: Boolean) {
+        showStatus = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_status", on) }
+    }
+
+    fun chooseSwitchEffect(effect: SwitchEffect) {
+        switchEffect = effect
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("switch_effect", effect.key) }
     }
 
     fun choosePhotoMinutes(minutes: Int) {

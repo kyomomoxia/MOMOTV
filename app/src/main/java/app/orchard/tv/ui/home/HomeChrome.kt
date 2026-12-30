@@ -666,9 +666,8 @@ private fun darkened(src: ImageBitmap, alpha: Float): ImageBitmap {
 }
 
 /**
- * The large clock, as on the lock screen: the date (in Chinese, with the lunar one) over the time
- * in heavy digits, and under it the weather, the city it is for (issue #59) and today's high and
- * low. Left or right, the three lines share one edge, the tiles' edge. Each line's box is its
+ * The large clock: a greeting over the time in heavy digits, and under it the date (in Chinese,
+ * with the lunar one) and the weather: the city, how it is now, and today's high and low. Left or right, the three lines share one edge, the tiles' edge. Each line's box is its
  * capitals' height ([capBox]), so the gaps between them are the gaps a reader sees. A soft shadow
  * keeps them readable on bright photos. The clock screensaver shows the same.
  */
@@ -707,46 +706,60 @@ fun ShelfClock(
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
     Column(modifier, horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
-        // On a TV set to Chinese, the Chinese calendar's date follows, as on the iPhone's lock screen.
-        val lunar = if (Locale.getDefault().language == "zh") Lunar.text(now.toLocalDate()) else null
-        BasicText(
-            buildAnnotatedString {
-                append(dateText(now))
-                if (lunar != null) withStyle(second) { append("  $lunar") }
-            },
-            style = Type.ClockDate.copy(shadow = shadow),
-            modifier = aside.capBox(Type.ClockDate.fontSize),
-        )
         val context = LocalContext.current
+        if (AerialSettings.greeting) BasicText(
+            stringResource(greeting(now.hour)),
+            style = Type.ClockDetail.copy(shadow = shadow),
+            modifier = aside.padding(bottom = 18.dp).capBox(Type.ClockDetail.fontSize),
+        )
         val softDigits = remember { DiagLog.softClock(context) }
         var timeLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
         BasicText(
             timeText(now),
             style = Type.Clock.copy(shadow = shadow),
-            modifier = Modifier.padding(top = 16.dp)
+            modifier = Modifier
                 .toSaverClock(toSaver, Type.Clock.fontSize, 0.dp, drift)
                 .capBox(Type.Clock.fontSize)
                 .then(if (softDigits) Modifier.softwareText({ timeLayout }, toSaver) else Modifier),
             onTextLayout = { timeLayout = it },
+        )
+        // On a TV set to Chinese, the Chinese calendar's date follows.
+        val lunar = if (Locale.getDefault().language == "zh") Lunar.text(now.toLocalDate()) else null
+        BasicText(
+            buildAnnotatedString {
+                append(dateText(now))
+                if (lunar != null) withStyle(second) { append("  ·  " + stringResource(R.string.clock_lunar, lunar)) }
+            },
+            style = Type.ClockDate.copy(shadow = shadow),
+            modifier = aside.padding(top = 20.dp).capBox(Type.ClockDate.fontSize),
         )
         val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         Weather.shown(atMs)?.takeIf { AerialSettings.showWeather }?.let { w ->
             val place = Weather.place?.takeIf { it.length <= 12 }
             val range = if (w.high != null && w.low != null) stringResource(R.string.weather_high_low, w.high, w.low) else null
             val age = Weather.hoursOld(w, atMs)?.let { stringResource(R.string.weather_hours_ago, it) }
-            val detail = listOfNotNull(place, stringResource(conditionName(w.kind)), range, age).joinToString(" · ")
-            Row(aside.padding(top = 18.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
-                GlyphIcon(glyphFor(w), Color.White, 18.dp, Modifier.padding(end = 7.dp))
+            val temperature = stringResource(R.string.weather_temperature, w.celsius)
+            val detail = listOfNotNull(stringResource(conditionName(w.kind)), range, age).joinToString("  ·  ")
+            Row(aside.padding(top = 17.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
+                GlyphIcon(glyphFor(w), Color.White, 20.dp, Modifier.padding(end = 8.dp))
                 BasicText(
                     buildAnnotatedString {
-                        append(stringResource(R.string.weather_temperature, w.celsius))
-                        withStyle(second) { append("  $detail") }
+                        append(listOfNotNull(place, temperature).joinToString("  "))
+                        withStyle(second) { append("  ·  $detail") }
                     },
                     style = Type.ClockDetail.copy(shadow = shadow),
                 )
             }
         }
     }
+}
+
+private fun greeting(hour: Int): Int = when (hour) {
+    in 5..10 -> R.string.greet_morning
+    in 11..12 -> R.string.greet_noon
+    in 13..17 -> R.string.greet_afternoon
+    in 18..22 -> R.string.greet_evening
+    else -> R.string.greet_night
 }
 
 /**
@@ -1017,3 +1030,101 @@ private fun BatteryBadge(battery: Battery, fg: Color) {
         }
     }
 }
+
+/**
+ * The network's speed and the free memory, in two quiet capsules beside the status pill. Read every
+ * [STATUS_EVERY_MS] while [active]; while Home is not looked at, nothing runs.
+ */
+@Composable
+fun StatusChips(active: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var speed by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var free by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        fun total() = android.net.TrafficStats.getTotalTxBytes() to android.net.TrafficStats.getTotalRxBytes()
+        var last = total()
+        var at = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            free = android.app.ActivityManager.MemoryInfo().also { memory.getMemoryInfo(it) }.availMem
+            kotlinx.coroutines.delay(STATUS_EVERY_MS)
+            val next = total()
+            val now = android.os.SystemClock.elapsedRealtime()
+            // Some firmwares count nothing and answer -1.
+            speed = if (next.first < 0 || last.first < 0) null else {
+                val ms = (now - at).coerceAtLeast(1)
+                (next.first - last.first).coerceAtLeast(0) * 1000 / ms to (next.second - last.second).coerceAtLeast(0) * 1000 / ms
+            }
+            last = next
+            at = now
+        }
+    }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        speed?.let { (up, down) -> StatusChip("↑ ${rate(up)}   ↓ ${rate(down)}") }
+        free?.let { StatusChip(stringResource(R.string.status_memory, gigabytes(it))) }
+    }
+}
+
+private const val STATUS_EVERY_MS = 3_000L
+
+/** Bytes a second, in at most four characters and the unit, so that the capsule keeps its width. */
+internal fun rate(bytes: Long): String = when {
+    bytes < 1000L * 1024 -> String.format(Locale.US, if (bytes < 10 * 1024) "%.1fK/s" else "%.0fK/s", bytes / 1024f)
+    else -> String.format(Locale.US, "%.1fM/s", bytes / 1024f / 1024f)
+}
+
+internal fun gigabytes(bytes: Long): String = String.format(Locale.US, "%.1fG", bytes / 1024f / 1024f / 1024f)
+
+@Composable
+private fun StatusChip(text: String) {
+    BasicText(
+        text,
+        style = Type.Caption.copy(color = Color.White.copy(alpha = 0.88f), fontWeight = FontWeight.W600, fontFeatureSettings = "tnum"),
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.22f)) }
+            .smoothBorder(1.dp, Color.White.copy(alpha = 0.16f), 13.dp)
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+    )
+}
+
+/** The focused app's name, in a capsule over the shelf that slides along with the focus and leaves after a while. */
+@Composable
+fun NameTag(name: String, centerX: Dp, bottom: Dp, alpha: () -> Float) {
+    val reduced = LocalReducedMotion.current
+    val x by androidx.compose.animation.core.animateDpAsState(
+        centerX, if (reduced) snap() else androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f), label = "name-x",
+    )
+    var shown by remember { mutableStateOf(true) }
+    LaunchedEffect(name) {
+        shown = true
+        kotlinx.coroutines.delay(NAME_TAG_MS)
+        shown = false
+    }
+    val there by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 160 else 420, easing = Motion.EaseOut), label = "name-in")
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(0, 0) { p.place((x.toPx() - p.width / 2f).roundToInt(), (bottom.toPx() - p.height).roundToInt()) }
+            }
+            .graphicsLayer {
+                this.alpha = there * alpha()
+                translationY = (1f - there) * 6.dp.toPx()
+            },
+    ) {
+        BasicText(
+            name, maxLines = 1,
+            style = Type.Headline,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .drawBehind { drawRect(Color.Black.copy(alpha = 0.42f)) }
+                .smoothBorder(1.dp, Color.White.copy(alpha = 0.22f), 16.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
+}
+
+private const val NAME_TAG_MS = 5_000L

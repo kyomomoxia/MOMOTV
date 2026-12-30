@@ -89,7 +89,7 @@ val InterDisplay = inter(32f)
 object Type {
     val Clock = TextStyle(
         fontFamily = InterDisplay, fontWeight = FontWeight.W700,
-        fontSize = 104.sp, letterSpacing = (-0.04).em, color = Palette.Label,
+        fontSize = 112.sp, letterSpacing = (-0.04).em, color = Palette.Label,
     )
     /** Over and under the large clock: the date, and the weather. */
     val ClockDate = TextStyle(
@@ -98,7 +98,7 @@ object Type {
     )
     val ClockDetail = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W600,
-        fontSize = 16.sp, color = Palette.Label,
+        fontSize = 17.sp, color = Palette.Label,
     )
     /**
      * The smaller clocks (Home's small clock, Control Center, the screensaver). Display cuts and

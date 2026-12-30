@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -17,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,20 +29,26 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.SwitchEffect
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
+import app.orchard.tv.ui.theme.Type
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -74,6 +84,13 @@ fun AppStage(
     val front by remember { derivedStateOf { at.value.roundToInt() } }
     val tileH = tileW * 9 / 16
     val lite = AerialSettings.lite
+    // As another app comes to the front, light runs over it once.
+    val sweep = remember { Animatable(1f) }
+    LaunchedEffect(target, reduced) {
+        if (reduced || lite || AerialSettings.switchEffect == SwitchEffect.Calm) return@LaunchedEffect
+        sweep.snapTo(0f)
+        sweep.animateTo(1f, tween(900, delayMillis = 140, easing = Motion.EaseOut))
+    }
 
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha(); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
         Canvas(Modifier.fillMaxSize()) {
@@ -119,13 +136,40 @@ fun AppStage(
                     val s = 1f - 0.36f * away.coerceAtMost(1f) - 0.1f * (away - 1f).coerceIn(0f, 1f)
                     scaleX = s
                     scaleY = s
+                    // Turned towards the one in front, like doors, and flat as they come to it.
+                    rotationY = -(i - at.value).coerceIn(-1f, 1f) * 32f
+                    cameraDistance = 12f * density
                     transformOrigin = TransformOrigin.Center
                     this.alpha = (1f - 0.45f * away.coerceAtMost(1f) - 0.55f * (away - 1f).coerceAtLeast(0f)).coerceIn(0f, 1f)
                 },
                 corner = 20.dp,
             )
         }
+        val corner = 20.dp
+        Canvas(
+            Modifier.zIndex(4f).offset(centerX - tileW / 2, centerY - tileH / 2).size(tileW, tileH).clip(RoundedCornerShape(corner)),
+        ) { lightSweep(sweep.value, 0.34f) }
+        // Its name under it, over the reflection.
+        BasicText(
+            apps[target].label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = Type.Title.copy(textAlign = TextAlign.Center, shadow = Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 12f)),
+            modifier = Modifier.zIndex(5f).offset(centerX - tileW / 2, centerY + tileH / 2 + 15.dp).width(tileW),
+        )
     }
+}
+
+/** A band of light crossing what is drawn on, [t] of the way from its left to its right. */
+internal fun DrawScope.lightSweep(t: Float, strength: Float) {
+    if (t <= 0f || t >= 1f) return
+    val w = size.width * 0.42f
+    val x = -w * 1.6f + (size.width + w * 2.6f) * t
+    val lean = size.height * 0.5f
+    drawRect(
+        Brush.linearGradient(
+            0f to Color.Transparent, 0.5f to Color.White.copy(alpha = strength * (1f - t * t * t)), 1f to Color.Transparent,
+            start = Offset(x, 0f), end = Offset(x + w, lean),
+        ),
+    )
 }
 
 private val lights = HashMap<Int, ImageBitmap>()

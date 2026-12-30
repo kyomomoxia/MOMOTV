@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +98,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.FocusStyle
+import app.orchard.tv.settings.SwitchEffect
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.baked
@@ -167,6 +169,8 @@ fun AppTile(
     showName: Boolean = true,
     /** The name sits on the glass plate, which ends just under it: it does not step down past the focus frame. */
     nameOnPlate: Boolean = false,
+    /** Where focus comes from along the row as this tile gets it: -1 from the right, 1 from the left, 0 from elsewhere. */
+    travel: () -> Int = { 0 },
 ) {
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
@@ -187,6 +191,9 @@ fun AppTile(
     val leanY = remember { Animatable(0f) }
     val leanX = remember { Animatable(0f) }
     val push = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    // Light crossing the tile as focus comes to it (SwitchEffect).
+    val sweep = remember { Animatable(1f) }
+    val effect = AerialSettings.switchEffect
 
     val scale by animateFloatAsState(
         targetValue = when {
@@ -198,7 +205,8 @@ fun AppTile(
         // Press answers immediately; focus settles on a spring so rapid D-pad presses retarget
         // smoothly. Critically damped, as Android TV's focus zoom (Leanback, Compose for TV) is: an
         // overshoot reads as a wobble on a lit tile and makes the white frame shimmer.
-        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else spring(dampingRatio = 1f, stiffness = 520f),
+        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else if (focused && effect == SwitchEffect.Bounce) spring(dampingRatio = 0.52f, stiffness = 480f)
+        else spring(dampingRatio = 1f, stiffness = 520f),
         label = "tile-scale",
     )
     val liftState = animateFloatAsState(
@@ -226,6 +234,20 @@ fun AppTile(
     // the springs recomposed the whole tile and threw away its drawing cache.
     val showShadow by remember { derivedStateOf { liftState.value > 0.01f } }
     val showFrame by remember { derivedStateOf { ringState.value > 0.01f && ringInState.value > 0.01f } }
+
+    // Focus came along the row: the tile turns in from that side, and light runs over it.
+    LaunchedEffect(focused) {
+        if (!focused || reduced || AerialSettings.lite || effect == SwitchEffect.Calm) { sweep.snapTo(1f); return@LaunchedEffect }
+        val from = travel()
+        if (from != 0) launch {
+            leanY.snapTo(from * if (effect == SwitchEffect.Bounce) 7f else 16f)
+            leanY.animateTo(0f, spring(dampingRatio = if (effect == SwitchEffect.Bounce) 0.5f else 0.85f, stiffness = 170f))
+        }
+        if (effect == SwitchEffect.Sweep) {
+            sweep.snapTo(0f)
+            sweep.animateTo(1f, tween(620, delayMillis = 60, easing = Motion.EaseOut))
+        }
+    }
 
     // tvOS "jiggle" while the app is being moved.
     val wobble = if (moving && !reduced) {
@@ -492,6 +514,7 @@ fun AppTile(
                         }
                         drawRect(brush, blendMode = BlendMode.Screen)
                     }
+                    lightSweep(sweep.value, 0.42f)
                     // A focused tile's rim catches a little more light.
                     if (lift > 0.01f) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
                 }

@@ -5,14 +5,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
@@ -41,12 +42,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -54,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -70,6 +74,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.orchard.tv.BuildConfig
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.R
@@ -81,12 +86,12 @@ import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.settings.FocusStyle
+import app.orchard.tv.settings.SwitchEffect
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
-import app.orchard.tv.ui.components.dismissOnTap
 import app.orchard.tv.ui.components.liquidGlass
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
@@ -109,15 +114,39 @@ import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.weather.Weather
 import app.orchard.tv.weather.WeatherKind
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import androidx.compose.ui.geometry.Size
+
+/** The pages of MOMOTV's settings, in the order of the list on the left. */
+private enum class Page(val title: Int, val glyph: Glyph) {
+    Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
+    Home(R.string.st_page_home, Glyph.Home),
+    Clock(R.string.st_page_clock, Glyph.CloudSun),
+    Saver(R.string.wp_screensaver, Glyph.Moon),
+    Feel(R.string.st_page_feel, Glyph.Speaker),
+    Family(R.string.st_page_family, Glyph.Kids),
+    Phone(R.string.st_page_phone, Glyph.Cast),
+    About(R.string.cc_about, Glyph.Info),
+}
+
+/** The list's own item, where Left from the first control of a row leads. */
+private val LocalPageList = compositionLocalOf { FocusRequester.Cancel }
+
+/** What the interface is drawn at, and the largest picture the screen takes. */
+private fun screenSizes(context: android.content.Context): Pair<String, String> {
+    val dm = context.resources.displayMetrics
+    @Suppress("DEPRECATION")
+    val display = (context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+    val best = if (Build.VERSION.SDK_INT >= 23) display.supportedModes.maxByOrNull { it.physicalWidth.toLong() * it.physicalHeight } else null
+    return "${dm.widthPixels}×${dm.heightPixels}" to
+        if (best == null) "${dm.widthPixels}×${dm.heightPixels}" else "${maxOf(best.physicalWidth, best.physicalHeight)}×${minOf(best.physicalWidth, best.physicalHeight)}"
+}
 
 /**
- * Wallpaper and screensaver, chosen on the TV. A sheet rises from the bottom and leaves the top of
- * the screen showing Home, so a new wallpaper can be seen the moment it is chosen. A QR code on the
- * right opens the same settings on a phone, where sending photos is easy.
+ * MOMOTV's settings, a page of its own over the whole screen: the list on the left, the page of the
+ * item in focus on the right. Right (or OK) goes into the page, Left comes back to the list, Back
+ * closes. The phone page has the same settings, where sending photos and videos is easy.
  */
 @Composable
 fun WallpaperSheet(
@@ -137,14 +166,17 @@ fun WallpaperSheet(
     homeStatus: HomeStatus,
     /** Control Center's update page, for a new version. */
     onUpdate: () -> Unit,
-    /** The sheet is all the way in (true) or not: Home need not draw under it then ([SheetCovers]). */
+    /** The settings are all the way in (true) or not: Home need not draw under them then. */
     onSettled: (Boolean) -> Unit = {},
-    /** Draw the closed sheet once, nearly clear, so that its first opening is not its first draw (HomeScreen). */
+    /** Draw them once, nearly clear, so that their first opening is not their first draw (HomeScreen). */
     warm: Boolean = false,
 ) {
     val context = LocalContext.current
     val hiddenAppsFocus = remember { FocusRequester() }
     val motionFocus = remember { FocusRequester() }
+    val items = remember { Page.entries.associateWith { FocusRequester() } }
+    // Kept while MOMOTV runs: coming back from the PIN or the hidden apps opens the same page.
+    var page by remember { mutableStateOf(Page.Wallpaper) }
     var phoneUrl by remember { mutableStateOf<String?>(null) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
 
@@ -164,47 +196,24 @@ fun WallpaperSheet(
     val settled = shown.isIdle && shown.currentState
     LaunchedEffect(settled) { onSettled(settled) }
 
-    // Hidden apps return to this sheet; wait until its entrance has settled before requesting focus.
+    LaunchedEffect(visible, focusTarget) {
+        if (visible) when (focusTarget) {
+            WallpaperFocus.Motion -> page = Page.Wallpaper
+            WallpaperFocus.HiddenApps -> page = Page.Home
+            WallpaperFocus.Default -> Unit
+        }
+    }
+    // Coming back to a control on a page: wait until the page has settled before asking for focus.
     LaunchedEffect(visible, focusTarget, settled) {
         if (!visible || !settled || focusTarget == WallpaperFocus.Default) return@LaunchedEffect
         withFrameNanos { }
         runCatching { (if (focusTarget == WallpaperFocus.Motion) motionFocus else hiddenAppsFocus).requestFocus() }
     }
 
-    AnimatedVisibility(visible = visible, enter = fadeIn(tween(220, easing = Motion.EaseOut)), exit = fadeOut(tween(180, easing = Motion.EaseOut)), modifier = Modifier.fillMaxSize()) {
-        // A tap above the sheet closes it, back to Control Center as Back does. Once the sheet is
-        // in, the dimming stops where it starts: the sheet is opaque.
-        Box(
-            Modifier.fillMaxSize().dismissOnTap(onDismiss).drawBehind {
-                val h = if (settled) size.height - SheetCovers.toPx() else size.height
-                drawRect(Color.Black.copy(alpha = 0.25f), size = Size(size.width, h))
-            },
-        )
-    }
-
-    // The sheet as it opens, or (takeFocus false) drawn once nearly clear for the warm-up.
-    val sheet: @Composable (takeFocus: Boolean) -> Unit = { takeFocus ->
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(SheetHeight)
-                .consumeTaps()
-                // Glass made from the wallpaper itself, opaque: Home is not blurred behind
-                // this sheet, so the wallpaper above it stays sharp while you choose, and the
-                // app grid must not show through.
-                .liquidGlass(SheetCorner, bottomCorners = false)
-                .padding(start = 40.dp, end = 32.dp, top = 24.dp),
-        ) {
-            val scroll = rememberScrollState()
-            val scope = rememberCoroutineScope()
-            // How Home looks, in the order you see it: the picture behind everything, how Home
-            // is laid out over it, what replaces it when idle, then the weather and the PIN.
-            // Settings sit in tvOS-style grouped rows; each group's note follows the focused row.
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).latestBringIntoView(scroll)) {
-                BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle)
-                Spacer(Modifier.height(16.dp))
-                SectionTitle(R.string.wp_wallpaper)
-                WallpaperRows(takeFocus && focusTarget == WallpaperFocus.Default)
+    val rows: @Composable ColumnScope.(Page, FocusRequester) -> Unit = { which, entry ->
+        when (which) {
+            Page.Wallpaper -> {
+                WallpaperRows(entry)
                 Group { note ->
                     SettingRow(R.string.ml_title, stringResource(R.string.ml_hint), note, first = true) {
                         ActionChip(stringResource(R.string.ml_browse), Glyph.ChevronRight, onMotion, focusRequester = motionFocus)
@@ -232,15 +241,14 @@ fun WallpaperSheet(
                         AerialSettings.photoMinutes, { AerialSettings.choosePhotoMinutes(it); Wallpapers.rotateIfDue() }, first = true,
                     )
                 }
-
-                Spacer(Modifier.height(6.dp))
-                SectionTitle(R.string.st_home_layout)
+            }
+            Page.Home -> {
                 // What is on Home and where; then the clock; then how the remote feels.
                 Group { note ->
                     Choices(
                         R.string.st_layout, stringResource(R.string.st_home_layout_hint), note,
                         listOf(true to R.string.st_home_one_row, false to R.string.st_home_standard),
-                        AerialSettings.oneRowHome, AerialSettings::chooseOneRowHome, first = true,
+                        AerialSettings.oneRowHome, AerialSettings::chooseOneRowHome, first = true, entry = entry,
                     )
                     // Two rows show the second row whole; only one row has a peek to hide.
                     if (AerialSettings.oneRowHome) Choices(
@@ -263,6 +271,26 @@ fun WallpaperSheet(
                         listOf(false to R.string.st_names_focused, true to R.string.st_names_all),
                         AerialSettings.showAllNames, AerialSettings::chooseShowAllNames,
                     )
+                    Choices(
+                        R.string.st_switch, null, note,
+                        listOf(SwitchEffect.Sweep to R.string.st_switch_sweep, SwitchEffect.Bounce to R.string.st_switch_bounce, SwitchEffect.Calm to R.string.st_switch_calm),
+                        AerialSettings.switchEffect, AerialSettings::chooseSwitchEffect,
+                        hintOf = {
+                            stringResource(
+                                when (it) {
+                                    SwitchEffect.Sweep -> R.string.st_switch_sweep_hint
+                                    SwitchEffect.Bounce -> R.string.st_switch_bounce_hint
+                                    SwitchEffect.Calm -> R.string.st_switch_calm_hint
+                                },
+                            )
+                        },
+                    )
+                    Choices(
+                        R.string.st_focus_style, null, note,
+                        listOf(FocusStyle.HighContrast to R.string.st_focus_high, FocusStyle.Standard to R.string.st_focus_standard),
+                        AerialSettings.focusStyle, AerialSettings::chooseFocusStyle,
+                        hintOf = { stringResource(if (it == FocusStyle.HighContrast) R.string.st_focus_high_hint else R.string.st_focus_standard_hint) },
+                    )
                     // Apps taken off Home are kept with the rest of how Home looks.
                     SettingRow(R.string.st_hidden_apps, stringResource(R.string.st_hidden_apps_hint), note) {
                         ActionChip(
@@ -278,12 +306,13 @@ fun WallpaperSheet(
                         AerialSettings.homeLocked, onHomeLock,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+            }
+            Page.Clock -> {
                 Group { note ->
                     Choices(
                         R.string.st_clock, stringResource(R.string.st_clock_hint), note,
                         listOf(false to R.string.st_clock_left, true to R.string.st_clock_right),
-                        AerialSettings.clockRight, AerialSettings::chooseClockRight, first = true,
+                        AerialSettings.clockRight, AerialSettings::chooseClockRight, first = true, entry = entry,
                     )
                     Choices(
                         R.string.st_clock_size, stringResource(R.string.st_clock_size_hint), note,
@@ -296,46 +325,27 @@ fun WallpaperSheet(
                         AerialSettings.clockHours, AerialSettings::chooseClockHours,
                     )
                     Choices(
+                        R.string.st_greeting, stringResource(R.string.st_greeting_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.greeting, AerialSettings::chooseGreeting,
+                    )
+                    Choices(
+                        R.string.st_status, stringResource(R.string.st_status_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.showStatus, AerialSettings::chooseShowStatus,
+                    )
+                    Choices(
                         R.string.wp_weather, null, note,
                         listOf(true to R.string.st_on, false to R.string.st_off),
                         AerialSettings.showWeather, AerialSettings::chooseShowWeather,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Group { note ->
-                    Choices(
-                        R.string.st_focus_style, null, note,
-                        listOf(FocusStyle.HighContrast to R.string.st_focus_high, FocusStyle.Standard to R.string.st_focus_standard),
-                        AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
-                        hintOf = { stringResource(if (it == FocusStyle.HighContrast) R.string.st_focus_high_hint else R.string.st_focus_standard_hint) },
-                    )
-                    Choices(
-                        R.string.st_sounds, null, note,
-                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
-                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() },
-                        hintOf = {
-                            when (it) {
-                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
-                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
-                                UiSounds.Off -> null
-                            }
-                        },
-                    )
-                    Choices(
-                        R.string.st_effects, null, note,
-                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
-                        AerialSettings.effects, AerialSettings::chooseEffects,
-                        hintOf = {
-                            stringResource(
-                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
-                                else R.string.st_effects_hint,
-                            )
-                        },
-                    )
+                Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
+                    SettingRow(R.string.wp_weather_city, null, note, first = true) { WeatherValue() }
                 }
-
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.wp_screensaver)
+            }
+            Page.Saver -> {
                 Group { note ->
                     // The note is the focused chip's (the chosen one's on "Start Now"), issue #1782.
                     var focusedMode by remember { mutableStateOf<ScreensaverMode?>(null) }
@@ -352,7 +362,7 @@ fun WallpaperSheet(
                             else -> null
                         },
                         note, first = true,
-                    ) { ScreensaverChoice(onStartScreensaver, onFocusMode = { focusedMode = it }) }
+                    ) { ScreensaverChoice(onStartScreensaver, onFocusMode = { focusedMode = it }, entry = entry) }
                     // Only the qualities this TV can play; a 1080p-only TV has nothing to choose.
                     val qualities = remember { AerialFormats.supported(context) }
                     if (qualities.size > 1) {
@@ -409,20 +419,47 @@ fun WallpaperSheet(
                         AerialSettings.backStartsScreensaver, AerialSettings::chooseBackStartsScreensaver,
                     )
                 }
-
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.wp_weather)
-                Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
-                    SettingRow(R.string.wp_weather_city, null, note, first = true) { WeatherValue() }
+            }
+            Page.Feel -> {
+                Group { note ->
+                    Choices(
+                        R.string.st_sounds, null, note, first = true, entry = entry, options =
+                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
+                        current = AerialSettings.uiSounds, choose = { AerialSettings.chooseUiSounds(it); Sounds.prepare() },
+                        hintOf = {
+                            when (it) {
+                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
+                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
+                                UiSounds.Off -> null
+                            }
+                        },
+                    )
+                    Choices(
+                        R.string.st_effects, null, note,
+                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
+                        AerialSettings.effects, AerialSettings::chooseEffects,
+                        hintOf = {
+                            stringResource(
+                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
+                                else R.string.st_effects_hint,
+                            )
+                        },
+                    )
+                    SettingRow(R.string.st_screen, stringResource(R.string.st_screen_hint), note) {
+                        val sizes = remember { screenSizes(context) }
+                        BasicText(
+                            stringResource(R.string.st_screen_value, sizes.first, sizes.second),
+                            style = Type.Body.copy(color = Palette.SecondaryLabel), modifier = Modifier.padding(end = 8.dp),
+                        )
+                    }
                 }
-
-                // One row says what it is; a title over it would only repeat it.
-                Spacer(Modifier.height(10.dp))
+            }
+            Page.Family -> {
                 Group(stringResource(R.string.st_pin_hint)) { note ->
                     SettingRow(R.string.st_pin, null, note, first = true) {
                         // No scroll of its own here: About sits below now, and a scroll to the
                         // bottom after the focus's own made the sheet jump on every Up (#1606).
-                        PinChoice(onPin)
+                        PinChoice(onPin, entry)
                     }
                     SettingRow(R.string.st_kids, stringResource(R.string.st_kids_hint), note) {
                         ActionChip(
@@ -436,19 +473,18 @@ fun WallpaperSheet(
                         )
                     }
                 }
-                // About Aerial, last (issue #1606): Control Center shows only a new version.
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.cc_about)
+            }
+            Page.Phone -> PhoneCard(phoneUrl, qr)
+            Page.About -> {
                 Group(stringResource(R.string.cc_about_version, Updates.current) + " · " + BuildConfig.FLAVOR + " · " + stringResource(R.string.cc_about_author)) { note ->
                     val latest = Updates.available
                     SettingRow(R.string.cc_about_update, null, note, first = true) {
-                        // Now the last row that takes focus: bring the note under it into view too.
-                        Box(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(scroll.maxValue) } }) {
+                        run {
                             ActionChip(
                                 latest?.let { stringResource(R.string.cc_update_to, it) } ?: stringResource(R.string.cc_update_check),
                                 Glyph.ChevronRight,
                                 // The update page looks for itself as it opens.
-                                onClick = onUpdate,
+                                onClick = onUpdate, focusRequester = entry,
                             )
                         }
                     }
@@ -464,25 +500,129 @@ fun WallpaperSheet(
                         Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
                     }
                 }
-                Spacer(Modifier.height(24.dp))
             }
-            Spacer(Modifier.width(28.dp))
-            PhoneCard(phoneUrl, qr)
         }
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        // The first opening composed the sheet and gave the GPU its pictures, glyphs and shaders
-        // for the first time: frames of 250 and 316 ms, 1.16 s for the slide-in, against about
-        // 140 ms at worst on later openings (Xiaomi MiTV-MFTR0). Drawn once at 1% while Home is
-        // idle, without focus (HomeScreen, as Control Center), the first opening is like the next.
-        if (warm && !visible) Box(Modifier.graphicsLayer { alpha = 0.01f }) { sheet(false) }
-        AnimatedVisibility(
-            visibleState = shown,
-            enter = fadeIn(tween(200, easing = Motion.EaseOut)) + slideInVertically(tween(380, easing = Motion.Drawer)) { it / 3 },
-            exit = fadeOut(tween(160, easing = Motion.EaseOut)) + slideOutVertically(tween(200, easing = Motion.EaseOut)) { it / 4 },
+    // The settings as they open, or (takeFocus false) drawn once nearly clear for the warm-up.
+    val sheet: @Composable (takeFocus: Boolean) -> Unit = { takeFocus ->
+        val into = remember { FocusRequester() }
+        // Follows the item in focus a moment behind, so running down the list does not build every page.
+        var showing by remember { mutableStateOf(page) }
+        LaunchedEffect(page) {
+            if (showing != page) delay(PAGE_AFTER_MS)
+            showing = page
+        }
+        if (takeFocus && focusTarget == WallpaperFocus.Default) LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { items.getValue(page).requestFocus() }
+        }
+        Row(
+            Modifier
+                .fillMaxSize()
+                .consumeTaps()
+                // Glass made from the wallpaper itself, opaque: the app grid must not show through.
+                .liquidGlass(0.dp)
+                .background(Color.Black.copy(alpha = 0.34f))
+                .padding(start = 48.dp, end = 44.dp, top = 40.dp),
         ) {
-            sheet(true)
+            Column(Modifier.width(226.dp).fillMaxHeight()) {
+                BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, modifier = Modifier.padding(start = 6.dp))
+                Spacer(Modifier.height(18.dp))
+                Page.entries.forEachIndexed { index, item ->
+                    PageItem(
+                        item, chosen = page == item, focusRequester = items.getValue(item),
+                        modifier = Modifier.focusProperties {
+                            left = FocusRequester.Cancel
+                            // The phone page has nothing to go to.
+                            right = if (item == Page.Phone) FocusRequester.Cancel else into
+                            if (index == 0) up = FocusRequester.Cancel
+                            if (index == Page.entries.lastIndex) down = FocusRequester.Cancel
+                        },
+                        dot = item == Page.About && Updates.available != null,
+                        onFocused = { page = item },
+                    ) { if (item != Page.Phone) runCatching { into.requestFocus() } }
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+            Spacer(Modifier.width(38.dp))
+            CompositionLocalProvider(LocalPageList provides items.getValue(page)) {
+                key(showing) {
+                    val scroll = rememberScrollState()
+                    val come = remember { Animatable(if (takeFocus) 0f else 1f) }
+                    LaunchedEffect(Unit) { come.animateTo(1f, tween(220, easing = Motion.EaseOut)) }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                alpha = come.value
+                                translationY = (1f - come.value) * 10.dp.toPx()
+                            }
+                            // Up and Down stay in the page: from its ends they found the list.
+                            .focusProperties {
+                                onExit = {
+                                    if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange()
+                                }
+                            }
+                            .focusGroup()
+                            .verticalScroll(scroll)
+                            .latestBringIntoView(scroll),
+                    ) {
+                        BasicText(stringResource(showing.title), style = Type.LargeTitle, modifier = Modifier.padding(start = 4.dp))
+                        Spacer(Modifier.height(20.dp))
+                        rows(showing, into)
+                        Spacer(Modifier.height(30.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    // The first opening composed all of it and gave the GPU its pictures, glyphs and shaders for
+    // the first time (a sheet then: frames of 250 and 316 ms on Xiaomi MiTV-MFTR0). Drawn once at
+    // 1% while Home is idle, without focus (HomeScreen, as Control Center), it is like the next.
+    if (warm && !visible) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.01f }) { sheet(false) }
+    AnimatedVisibility(
+        visibleState = shown,
+        enter = fadeIn(tween(240, easing = Motion.EaseOut)) + slideInVertically(tween(380, easing = Motion.Drawer)) { it / 14 },
+        exit = fadeOut(tween(180, easing = Motion.EaseOut)),
+        modifier = Modifier.fillMaxSize(),
+    ) { sheet(true) }
+}
+
+private const val PAGE_AFTER_MS = 110L
+
+/** One page in the list: white in focus, and marked while its page is the one shown. */
+@Composable
+private fun PageItem(
+    page: Page,
+    chosen: Boolean,
+    focusRequester: FocusRequester,
+    modifier: Modifier,
+    dot: Boolean,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+) {
+    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.03f, modifier = modifier) { state ->
+        LaunchedEffect(state.focused) { if (state.focused) onFocused() }
+        val bg by animateColorAsState(
+            when {
+                state.focused -> Palette.Focus
+                chosen -> Palette.FillStrong
+                else -> Color.White.copy(alpha = 0.05f)
+            },
+            tween(140, easing = Motion.EaseOut), label = "page-bg",
+        )
+        val fg = if (state.focused) Palette.OnFocus else Palette.Label
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(bg) }.height(43.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlyphIcon(page.glyph, fg, 19.dp)
+            Spacer(Modifier.width(13.dp))
+            BasicText(stringResource(page.title), style = Type.Body.copy(color = fg), maxLines = 1, modifier = Modifier.weight(1f))
+            if (dot) Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.Blue))
         }
     }
 }
@@ -494,15 +634,9 @@ fun WallpaperSheet(
  * choice. The focused card's note is under the row, as under a group of settings.
  */
 @Composable
-private fun WallpaperRows(takeFocus: Boolean) {
+private fun WallpaperRows(first: FocusRequester) {
     val items = Wallpapers.items
     val selected = Wallpapers.selectedId
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        if (!takeFocus) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { first.requestFocus() }
-    }
     val dailyTitle = stringResource(R.string.wp_daily_latest)
     val rotateTitle = stringResource(R.string.wp_photos_rotate)
     val videosTitle = stringResource(R.string.wp_videos_rotate)
@@ -570,6 +704,7 @@ private val CardCorner = 12.dp
 @Composable
 private fun WallpaperCard(wp: Wallpaper, focusRequester: FocusRequester?, onFocused: () -> Unit) {
     val selected = Wallpapers.selectedId == wp.id
+    val list = LocalPageList.current
     // A moving wallpaper's card is made again when the frame it stopped on changes, also while the
     // sheet is open: the film stopped as the sheet opened is decoded seconds later (Xiaomi MiTV-MFTR0).
     val picture = if (wp.kind == WallpaperKind.Live || wp.kind == WallpaperKind.Video) Wallpapers.pictureVersion else 0
@@ -584,7 +719,7 @@ private fun WallpaperCard(wp: Wallpaper, focusRequester: FocusRequester?, onFocu
             Wallpapers.thumbnail(wp.id)?.let { smoothCut(it, cardW, cardH, corner).asImageBitmap() }
         }
     }
-    Pressable(onClick = { Wallpapers.select(wp.id) }, focusRequester = focusRequester, focusedScale = 1.08f) { state ->
+    Pressable(onClick = { Wallpapers.select(wp.id) }, focusRequester = focusRequester, focusedScale = 1.08f, modifier = if (focusRequester == null) Modifier else Modifier.focusProperties { left = list }) { state ->
         LaunchedEffect(state.focused) { if (state.focused) onFocused() }
         Column(Modifier.width(168.dp)) {
             Box(
@@ -628,12 +763,6 @@ private fun WallpaperCard(wp: Wallpaper, focusRequester: FocusRequester?, onFocu
             )
         }
     }
-}
-
-@Composable
-private fun SectionTitle(title: Int) {
-    BasicText(stringResource(title), style = Type.Headline, modifier = Modifier.padding(start = 4.dp))
-    Spacer(Modifier.height(10.dp))
 }
 
 /**
@@ -717,6 +846,8 @@ private fun <T> Choices(
     choose: (T) -> Unit,
     first: Boolean = false,
     hintOf: (@Composable (T) -> String?)? = null,
+    /** Where focus comes into the page: this row's first chip. */
+    entry: FocusRequester? = null,
 ) {
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
@@ -729,6 +860,7 @@ private fun <T> Choices(
                     onFocused = if (hintOf != null) ({ focusedValue = value }) else null,
                     rowStart = index == 0,
                     rowEnd = index == options.lastIndex,
+                    focusRequester = entry.takeIf { index == 0 },
                 ) { choose(value) }
             }
         }
@@ -737,12 +869,12 @@ private fun <T> Choices(
 
 /** Parental PIN on or off; either way goes through the PIN pad (issue #10). */
 @Composable
-private fun PinChoice(onPin: (on: Boolean) -> Unit) {
+private fun PinChoice(onPin: (on: Boolean) -> Unit, entry: FocusRequester) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(false to R.string.st_pin_off, true to R.string.st_pin_on).forEachIndexed { index, (on, label) ->
             Chip(
                 stringResource(label), on = AerialSettings.pinSet == on,
-                rowStart = index == 0, rowEnd = index == 1,
+                rowStart = index == 0, rowEnd = index == 1, focusRequester = entry.takeIf { index == 0 },
             ) {
                 if (AerialSettings.pinSet != on) onPin(on)
             }
@@ -784,12 +916,14 @@ private fun Chip(
     compact: Boolean = false,
     rowStart: Boolean = false,
     rowEnd: Boolean = false,
+    focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
+    val list = LocalPageList.current
     Pressable(
-        onClick = onClick, focusedScale = 1.06f,
+        onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f,
         modifier = Modifier.focusProperties {
-            if (rowStart) left = FocusRequester.Cancel
+            if (rowStart) left = list
             if (rowEnd) right = FocusRequester.Cancel
         },
     ) { state ->
@@ -817,10 +951,11 @@ private fun Chip(
 /** A pill that does something rather than choosing a value: white when focused, a glyph after its label. */
 @Composable
 private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRequester: FocusRequester? = null) {
+    val list = LocalPageList.current
     Pressable(
         onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f,
         modifier = Modifier.focusProperties {
-            left = FocusRequester.Cancel
+            left = list
             right = FocusRequester.Cancel
         },
     ) { state ->
@@ -838,7 +973,7 @@ private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRe
 }
 
 @Composable
-private fun ScreensaverChoice(onStart: () -> Unit, onFocusMode: (ScreensaverMode?) -> Unit) {
+private fun ScreensaverChoice(onStart: () -> Unit, onFocusMode: (ScreensaverMode?) -> Unit, entry: FocusRequester) {
     // Standby only where the guard can put the TV to sleep (issue #1436), or still chosen.
     val sleep = remember { HomeGuardService.canSleep } || Wallpapers.screensaver == ScreensaverMode.Sleep
     val modes = listOf(
@@ -856,7 +991,7 @@ private fun ScreensaverChoice(onStart: () -> Unit, onFocusMode: (ScreensaverMode
             Chip(
                 stringResource(label), on = Wallpapers.screensaver == mode, compact = sleep,
                 onFocused = { onFocusMode(mode) },
-                rowStart = index == 0, rowEnd = !hasStart && index == modes.lastIndex,
+                rowStart = index == 0, rowEnd = !hasStart && index == modes.lastIndex, focusRequester = entry.takeIf { index == 0 },
             ) { Wallpapers.chooseScreensaver(mode) }
         }
         if (!sleep) Spacer(Modifier.width(6.dp))
@@ -883,11 +1018,12 @@ private fun ScreensaverChoice(onStart: () -> Unit, onFocusMode: (ScreensaverMode
     }
 }
 
+/** The phone's side of the settings: the code to scan, and what can be done there. */
 @Composable
 private fun PhoneCard(url: String?, qr: ImageBitmap?) {
-    Column(Modifier.width(220.dp).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(176.dp).smoothBackground(Color.White, 18.dp).padding(14.dp),
+            Modifier.size(224.dp).smoothBackground(Color.White, 20.dp).padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (qr != null) {
@@ -896,27 +1032,18 @@ private fun PhoneCard(url: String?, qr: ImageBitmap?) {
                 GlyphIcon(Glyph.Offline, Color.Black.copy(alpha = 0.35f), 40.dp)
             }
         }
-        Spacer(Modifier.height(14.dp))
-        BasicText(stringResource(R.string.wp_phone_title), style = Type.Headline)
-        Spacer(Modifier.height(4.dp))
-        BasicText(
-            stringResource(if (url != null) R.string.wp_phone_body else R.string.wp_phone_offline),
-            style = Type.Caption.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-        )
-        if (url != null) {
-            Spacer(Modifier.height(6.dp))
-            // The whole address, token and all, to type into a computer's browser.
-            BasicText(url.removePrefix("http://"), style = Type.Caption.copy(color = Palette.SecondaryLabel))
+        Spacer(Modifier.width(30.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(stringResource(R.string.wp_phone_title), style = Type.Title)
+            Spacer(Modifier.height(10.dp))
+            BasicText(stringResource(if (url != null) R.string.wp_phone_body else R.string.wp_phone_offline), style = Type.Body.copy(color = Palette.SecondaryLabel, lineHeight = 22.sp))
+            if (url != null) {
+                Spacer(Modifier.height(10.dp))
+                BasicText(stringResource(R.string.wp_phone_video), style = Type.Body.copy(color = Palette.SecondaryLabel, lineHeight = 22.sp))
+                Spacer(Modifier.height(14.dp))
+                // The whole address, token and all, to type into a computer's browser.
+                BasicText(url.removePrefix("http://"), style = Type.Body)
+            }
         }
     }
 }
-
-private val SheetHeight = 360.dp
-private val SheetCorner = 30.dp
-
-/**
- * How much of the screen's bottom the settled sheet hides whole: its height less its rounded top
- * corners, under which Home shows. Home drew all of itself under the opaque sheet every frame,
- * three full-screen layers and the tiles that nobody sees (Xiaomi MiTV-MFTR0).
- */
-val SheetCovers = SheetHeight - SheetCorner

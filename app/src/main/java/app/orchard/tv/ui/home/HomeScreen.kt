@@ -54,7 +54,6 @@ import androidx.compose.ui.geometry.Rect
 import app.orchard.tv.ui.components.frozenDisplay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -82,7 +81,6 @@ import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.ui.control.ControlCenter
-import app.orchard.tv.ui.wallpaper.SheetCovers
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
@@ -107,6 +105,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import app.orchard.tv.settings.SwitchEffect
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The plate's distance from the bottom edge with no second row peeking: as from the sides. */
@@ -127,13 +127,13 @@ private val ShelfRowGap = 30.dp
 private val RowNameRoom = 50.dp
 
 /** Where the large clock's date sits: just under the status pill. */
-private val LargeClockTop = 80.dp
+private val LargeClockTop = 72.dp
 
 /**
  * From the large clock's top to where the shelf may start: its weather line ends some 136 dp down
  * (216 dp from the top, MiTV-MFTR0, 1.65), and a gap.
  */
-private val LargeClockHeight = 152.dp
+private val LargeClockHeight = 176.dp
 
 /**
  * The highest the large clock may go to make room for two rows, level with the status pill. Only
@@ -315,6 +315,8 @@ fun HomeScreen(
     var indexAfterOverlay by remember { mutableStateOf(0) }
     var pillFocused by remember { mutableStateOf(false) }
     var lastFocusedIndex by remember { mutableStateOf(0) }
+    // Which way focus last moved along a row, for the tile it came to (AppTile's travel).
+    val travelled = remember { intArrayOf(0) }
     val focusedIndex = apps.indexOfFirst { it.key == focusedKey }
     val columns = AerialSettings.homeColumns
     val focusedRow = if (pillFocused || focusedIndex < 0) 0 else focusedIndex / columns
@@ -713,10 +715,7 @@ fun HomeScreen(
                     if (ccOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         homeLayer.record { this@drawWithContent.drawContent() }
                         drawLayer(homeLayer)
-                    } else if (sheetIn) {
-                        // Under Personalize's settled sheet, only what shows above it.
-                        clipRect(bottom = size.height - SheetCovers.toPx()) { this@drawWithContent.drawContent() }
-                    } else drawContent()
+                    } else if (!sheetIn) drawContent() // The settings cover all of it.
                 },
         ) {
             // The glass plate under the top row (tvOS 26), the row's full width however few apps
@@ -842,6 +841,14 @@ fun HomeScreen(
                             label = "slot",
                         )
                         val col = index % columns
+                        // The focused tile's neighbours make room for it, the nearest most.
+                        val gap = if (gridEnabled && focusedIndex >= 0 && !pillFocused && focusedIndex / columns == index / columns) index - focusedIndex else 0
+                        val aside = animateFloatAsState(
+                            if (gap == 0 || reduced || moving != null || AerialSettings.lite || AerialSettings.switchEffect == SwitchEffect.Calm) 0f
+                            else (if (gap > 0) 1 else -1) * (if (abs(gap) == 1) 5f else 2f),
+                            spring(dampingRatio = if (AerialSettings.switchEffect == SwitchEffect.Bounce) 0.5f else 0.9f, stiffness = 420f),
+                            label = "aside",
+                        )
                         val saverFade = remember(col) { { ((toSaver.value - 0.05f * col) / 0.6f).coerceIn(0f, 1f) } }
                         AppTile(
                             app = app,
@@ -851,7 +858,9 @@ fun HomeScreen(
                             enabled = gridEnabled,
                             moving = moving == app.key,
                             opacity = { 1f - saverFade() },
+                            travel = { travelled[0] },
                             onFocused = {
+                                travelled[0] = if (index / columns != lastFocusedIndex / columns) 0 else (index - lastFocusedIndex).coerceIn(-1, 1)
                                 focusedKey = app.key
                                 lastFocusedIndex = index
                                 pillFocused = false
@@ -887,7 +896,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .diagLayer("tiles")
                                 // Lifted on the shelf with the plate; the clock above stays put.
-                                .offset { slot.value - IntOffset(0, lift.roundToInt()) }
+                                .offset { slot.value + IntOffset((aside.value * density.density).roundToInt(), -lift.roundToInt()) }
                                 // Into the screensaver, the apps go left to right, sinking a little.
                                 // Opacity lives in the tile's own layers: another layer around it dropped
                                 // the focus zoom and rounded clip on Android 9 (issue #725).
@@ -909,6 +918,17 @@ fun HomeScreen(
                 }
             }
         }
+
+        // On the shelf's glass no names stand under the tiles: the focused one's is over the shelf.
+        // "Follow the app" has it on the stage.
+        if (hasPlate && !plateNames && Wallpapers.selectedId != Wallpapers.AUTO && focusedRow == 0 && focusedIndex >= 0 && !pillFocused &&
+            overlay == Overlay.None && !vm.screensaverVisible && moving == null
+        ) NameTag(
+            name = apps[focusedIndex].label,
+            centerX = metrics.slot(focusedIndex, onTop = true).first + metrics.tileW / 2,
+            bottom = metrics.topRowY - PlatePadV - 10.dp,
+            alpha = { (1f - scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f) },
+        )
 
         homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
         PanelBackdrop(Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }, { backdropFrost }, { backdropVeil })
@@ -937,6 +957,12 @@ fun HomeScreen(
                     saving = vm.screensaverVisible,
                 )
             }
+            if (AerialSettings.showStatus) StatusChips(
+                active = vm.resumed && !vm.screenOff && overlay == Overlay.None && !vm.screensaverVisible,
+                modifier = Modifier.diagLayer("chips").graphicsLayer {
+                    alpha = (1f - scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f) * (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
+                },
+            )
             StatusPill(
                 now = now,
                 network = vm.network,
