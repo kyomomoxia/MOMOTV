@@ -245,7 +245,7 @@ fun AppTile(
         }
         if (effect == SwitchEffect.Sweep) {
             sweep.snapTo(0f)
-            sweep.animateTo(1f, tween(620, delayMillis = 60, easing = Motion.EaseOut))
+            sweep.animateTo(1f, tween(720, delayMillis = 40, easing = Motion.EaseInOut))
         }
     }
 

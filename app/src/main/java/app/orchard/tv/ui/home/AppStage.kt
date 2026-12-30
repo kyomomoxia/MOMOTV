@@ -89,7 +89,7 @@ fun AppStage(
     LaunchedEffect(target, reduced) {
         if (reduced || lite || AerialSettings.switchEffect == SwitchEffect.Calm) return@LaunchedEffect
         sweep.snapTo(0f)
-        sweep.animateTo(1f, tween(900, delayMillis = 140, easing = Motion.EaseOut))
+        sweep.animateTo(1f, tween(1000, delayMillis = 120, easing = Motion.EaseInOut))
     }
 
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha(); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
