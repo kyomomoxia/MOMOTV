@@ -101,7 +101,7 @@
     <string name="ss_clock">时钟</string>
     <string name="wp_phone_title">用手机或电脑传</string>
     <string name="wp_phone_body">手机连着同一个网络，扫码就能发照片和视频，传完自动设为壁纸。换 App 图标、改天气城市，点那个页面底部的「更多设置」。</string>
-    <string name="wp_phone_offline">电视联网后即可用手机或电脑设置。</string>
+    <string name="wp_phone_offline">电视现在没有网络。选「电视热点」，没有网络也能传。</string>
     <string name="ss_start">立即开始</string>
     <string name="ss_delay">开始时间</string>
     <string name="ss_minutes">%d 分钟</string>
@@ -384,6 +384,16 @@
     <string name="st_greeting_hint">大时钟上面按时段显示「早上好」「晚上好」。</string>
     <string name="st_status">网速和内存</string>
     <string name="st_status_hint">显示在主屏幕右上角，每 3 秒刷新一次。</string>
+    <string name="st_swell">玻璃隆起</string>
+    <string name="st_swell_hint">选中图标时，玻璃底板在它上方轻轻隆起。「水波」还会有一圈波纹沿边缘散开。</string>
+    <string name="st_swell_wave">水波</string>
+    <string name="st_swell_soft">平滑</string>
+    <string name="st_sky">天气动效</string>
+    <string name="st_sky_hint">按当地天气，在壁纸上下雨、下雪、出太阳。也可以固定一种。</string>
+    <string name="st_sky_follow">跟随天气</string>
+    <string name="st_sky_rain">下雨</string>
+    <string name="st_sky_snow">下雪</string>
+    <string name="st_sky_sun">晴天</string>
     <string name="st_switch">切换特效</string>
     <string name="st_switch_sweep">流光</string>
     <string name="st_switch_bounce">弹跳</string>

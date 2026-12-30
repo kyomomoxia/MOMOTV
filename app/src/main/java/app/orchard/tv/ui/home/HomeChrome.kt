@@ -282,6 +282,9 @@ fun HomeBackground(
     glassAwaitsStop: Boolean = false,
     /** The grid's own glass, where it is not the picture's ([frosted]): the aerial film's (Wallpapers.clipGlass). */
     gridGlass: ImageBitmap? = null,
+    /** The plate's glass rising over the app in focus, and the light on it. */
+    swell: ShelfSwell? = null,
+    swellLight: Color = Color.White,
 ) {
     val shade = remember { Images.homeShade.asImageBitmap() }
     Box(Modifier.fillMaxSize()) {
@@ -308,7 +311,7 @@ fun HomeBackground(
             // ([filmGlass], every 15 s), so it is not the colours of a shot long gone.
             val still = Wallpapers.filmGlassless && Wallpapers.moves() && (frosted ?: backdrop) != null
             val film = filmGlass.takeUnless { Wallpapers.filmGlassless }
-            Plate(if (still) filmGlass ?: frosted ?: backdrop else frosted ?: backdrop, film, film != null, Wallpapers.filmGlassless, plate, scroll, collapse, cover, filmStopped, toSaver, lift, still)
+            Plate(if (still) filmGlass ?: frosted ?: backdrop else frosted ?: backdrop, film, film != null, Wallpapers.filmGlassless, plate, scroll, collapse, cover, filmStopped, toSaver, lift, still, swell, swellLight)
         }
     }
 }
@@ -415,7 +418,7 @@ private fun Pictures(
  * moves or a new frame fades in, every [GLASS_EVERY_MS]: the film plays with Compose all but still.
  */
 @Composable
-private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, deepSmoke: Boolean, plate: Rect?, scroll: () -> Float, collapse: Float, cover: () -> Float, filmStopped: () -> Float, toSaver: () -> Float, lift: () -> Float, stillOverFilm: Boolean = false) {
+private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, deepSmoke: Boolean, plate: Rect?, scroll: () -> Float, collapse: Float, cover: () -> Float, filmStopped: () -> Float, toSaver: () -> Float, lift: () -> Float, stillOverFilm: Boolean = false, swell: ShelfSwell? = null, swellLight: Color = Color.White) {
     var shown by remember { mutableStateOf(glass) }
     var under by remember { mutableStateOf<ImageBitmap?>(null) }
     val swap = remember { Animatable(1f) }
@@ -488,6 +491,8 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         filmBottom = null
     }
     val frostPaint = remember { androidx.compose.ui.graphics.Paint() }
+    val glint = remember(swell?.half, swell?.rise) { swell?.takeIf { it.rise > 0f }?.let { bakeGlint(it.half, density.density) } }
+    val light by animateColorAsState(swellLight, tween(320), label = "swell-light")
 
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = Size(it.width.toFloat(), it.height.toFloat()) }) {
         if (plate == null) return@Canvas
@@ -499,6 +504,10 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         // With no frame to frost (an input's picture, which cannot be copied) it is the smoke and
         // the lit edge alone, so the top row keeps a plate over anything.
         val base = (1f - smooth(((scroll() / collapse).coerceIn(0f, 1f) / 0.55f).coerceIn(0f, 1f))) * (1f - toSaver())
+        // Flat again on the way into the grid and the screensaver.
+        fun drawBaked(image: ImageBitmap, at: Rect, alpha: Float) =
+            if (swell == null || swell.flat || base < 0.01f) drawBakedFlat(image, at, alpha) else drawSwollen(image, at, PLATE_PAD.toFloat(), alpha, swell, base)
+        val shine = (0.7f * maxOf(alpha, if (stillOverFilm) 0f else base * cover())).coerceIn(0f, 1f)
         val frame = filmTop
         val edge = smoke
         if (!stillOverFilm && edge != null && (filmPlate || cover() > 0.01f) && alpha < 0.99f && base > 0.01f) {
@@ -509,7 +518,7 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
             // The old frame whole under the new, both in one layer laid over the film at FILM_FROST.
             if (frame != null && t < 1f && under != null) {
                 frostPaint.alpha = FILM_FROST * base
-                drawContext.canvas.saveLayer(r, frostPaint)
+                drawContext.canvas.saveLayer(r.inflate(SwellRise.toPx() * 1.5f), frostPaint)
                 drawBaked(under, r, 1f)
                 drawBaked(frame, r, t)
                 drawContext.canvas.restore()
@@ -517,6 +526,7 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
                 drawBaked(frame, r, FILM_FROST * base)
             }
             drawBaked(edge, r, base)
+            if (alpha < 0.01f && glint != null && swell != null) drawGlint(glint, r, light, shine, swell, base)
         }
 
         // The plate rides with its row and dissolves into the frosted background: it fades
@@ -532,14 +542,18 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         val below = bottom.takeIf { under != null }
         if (t < 1f) below?.let { drawBaked(it, r, alpha) }
         top?.let { drawBaked(it, r, if (below != null) alpha * t else alpha) }
+        if (glint != null && swell != null) drawGlint(glint, r, light, shine, swell, base)
     }
 }
 
+/** Clear px around a baked plate, so that its edge stays smooth where the glass rises ([drawSwollen]). */
+private const val PLATE_PAD = 2
+
 /** A plate baked at its resting place, drawn stretched to [at]. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBaked(image: ImageBitmap, at: Rect, alpha: Float) = drawImage(
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBakedFlat(image: ImageBitmap, at: Rect, alpha: Float) = drawImage(
     image,
-    dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()),
-    dstSize = IntSize(at.width.roundToInt(), at.height.roundToInt()),
+    dstOffset = IntOffset(at.left.roundToInt() - PLATE_PAD, at.top.roundToInt() - PLATE_PAD),
+    dstSize = IntSize(at.width.roundToInt() + PLATE_PAD * 2, at.height.roundToInt() + PLATE_PAD * 2),
     alpha = alpha,
     filterQuality = FilterQuality.Low,
 )
@@ -614,8 +628,9 @@ internal fun plateTinted(src: ImageBitmap): ImageBitmap {
 private fun bakePlate(glass: ImageBitmap, screen: Size, plate: Rect, radius: Float, rim: Float, edge: Boolean = true): ImageBitmap {
     val w = plate.width.roundToInt().coerceAtLeast(1)
     val h = plate.height.roundToInt().coerceAtLeast(1)
-    val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val out = android.graphics.Bitmap.createBitmap(w + PLATE_PAD * 2, h + PLATE_PAD * 2, android.graphics.Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(out)
+    canvas.translate(PLATE_PAD.toFloat(), PLATE_PAD.toFloat())
     val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
         shader = android.graphics.BitmapShader(
             glass.asAndroidBitmap(),

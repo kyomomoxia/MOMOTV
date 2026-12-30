@@ -94,7 +94,7 @@
     <string name="ss_clock">Годинник</string>
     <string name="wp_phone_title">Надіслати з телефона або комп’ютера</string>
     <string name="wp_phone_body">Відскануйте телефоном у тій самій мережі. Фото й відео одразу стають шпалерами. «Інші налаштування» на тій сторінці змінюють значки, місто для погоди та інше.</string>
-    <string name="wp_phone_offline">Підключіть телевізор до мережі, щоб налаштувати його з телефона чи комп\'ютера.</string>
+    <string name="wp_phone_offline">Телевізор не підключено до мережі. Виберіть «Точка доступу ТВ»: надіслати можна й без мережі.</string>
     <string name="ss_start">Запустити зараз</string>
     <string name="ss_delay">Запускати через</string>
     <string name="ss_minutes">%d хв</string>
@@ -377,6 +377,16 @@
     <string name="st_greeting_hint">Привітання над великим годинником за часом доби.</string>
     <string name="st_status">Швидкість мережі та пам’ять</string>
     <string name="st_status_hint">У правому верхньому куті головного екрана, оновлюється кожні три секунди.</string>
+    <string name="st_swell">Підняття скла</string>
+    <string name="st_swell_hint">Скло трохи піднімається над вибраною програмою. «Хвиля» пускає брижі вздовж краю.</string>
+    <string name="st_swell_wave">Хвиля</string>
+    <string name="st_swell_soft">Плавно</string>
+    <string name="st_sky">Погодні ефекти</string>
+    <string name="st_sky_hint">Дощ, сніг і сонце поверх шпалер, як за вікном. Або виберіть щось одне.</string>
+    <string name="st_sky_follow">Як за вікном</string>
+    <string name="st_sky_rain">Дощ</string>
+    <string name="st_sky_snow">Сніг</string>
+    <string name="st_sky_sun">Сонце</string>
     <string name="st_switch">Ефект переходу</string>
     <string name="st_switch_sweep">Світло</string>
     <string name="st_switch_bounce">Пружина</string>

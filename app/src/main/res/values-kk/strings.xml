@@ -94,7 +94,7 @@
     <string name="ss_clock">Сағат</string>
     <string name="wp_phone_title">Телефоннан немесе компьютерден жіберу</string>
     <string name="wp_phone_body">Сол желідегі телефонмен сканерлеңіз. Фото мен бейне бірден түсқағаз болады. Ол беттегі «Басқа параметрлер» белгішелерді, ауа райы қаласын және басқасын өзгертеді.</string>
-    <string name="wp_phone_offline">Телефоннан немесе компьютерден баптау үшін теледидарды желіге қосыңыз.</string>
+    <string name="wp_phone_offline">Теледидар желіге қосылмаған. «ТВ хотспоты» дегенді таңдаңыз: желісіз де жіберуге болады.</string>
     <string name="ss_start">Қазір бастау</string>
     <string name="ss_delay">Бастау уақыты</string>
     <string name="ss_minutes">%d мин</string>
@@ -377,6 +377,16 @@
     <string name="st_greeting_hint">Үлкен сағаттың үстінде тәулік уақытына сай сәлемдесу.</string>
     <string name="st_status">Желі жылдамдығы және жад</string>
     <string name="st_status_hint">Басты экранның жоғарғы оң жағында, үш секунд сайын жаңарады.</string>
+    <string name="st_swell">Шынының көтерілуі</string>
+    <string name="st_swell_hint">Таңдалған қолданбаның үстінде шыны сәл көтеріледі. «Толқын» жиегімен толқын жібереді.</string>
+    <string name="st_swell_wave">Толқын</string>
+    <string name="st_swell_soft">Бірқалыпты</string>
+    <string name="st_sky">Ауа райы әсерлері</string>
+    <string name="st_sky_hint">Тұсқағаз үстінде жаңбыр, қар және күн, далада қандай болса, сондай. Немесе біреуін таңдаңыз.</string>
+    <string name="st_sky_follow">Даладағыдай</string>
+    <string name="st_sky_rain">Жаңбыр</string>
+    <string name="st_sky_snow">Қар</string>
+    <string name="st_sky_sun">Күн</string>
     <string name="st_switch">Ауысу әсері</string>
     <string name="st_switch_sweep">Жарық</string>
     <string name="st_switch_bounce">Серіппе</string>

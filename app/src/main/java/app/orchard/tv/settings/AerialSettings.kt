@@ -79,6 +79,24 @@ enum class SwitchEffect(val key: String) {
     }
 }
 
+/** The shelf's glass over the app in focus (ShelfSwell): it rises, and with [Wave] a ripple runs out from it. */
+enum class PlateSwell(val key: String) {
+    Wave("wave"), Soft("soft"), Off("off");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Wave
+    }
+}
+
+/** What falls over the wallpaper (SkyScene): the weather outside, or one kind always. */
+enum class SkyChoice(val key: String) {
+    Follow("follow"), Rain("rain"), Snow("snow"), Sun("sun"), Off("off");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Follow
+    }
+}
+
 object AerialSettings {
     private const val PREFS = "settings"
     private var started = false
@@ -172,6 +190,10 @@ object AerialSettings {
     var showStatus by mutableStateOf(false); private set
 
     var switchEffect by mutableStateOf(SwitchEffect.Sweep); private set
+
+    var plateSwell by mutableStateOf(PlateSwell.Wave); private set
+
+    var sky by mutableStateOf(SkyChoice.Follow); private set
 
     /**
      * How often "My Photos, in turn" moves to the next photo, in minutes; a day (1440) unless the
@@ -273,6 +295,8 @@ object AerialSettings {
         largeClock = prefs.getBoolean("large_clock", true)
         greeting = prefs.getBoolean("greeting", true)
         switchEffect = SwitchEffect.of(prefs.getString("switch_effect", null))
+        plateSwell = PlateSwell.of(prefs.getString("plate_swell", null))
+        sky = SkyChoice.of(prefs.getString("sky", null))
         clockHours = ClockHours.of(prefs.getString("clock_hours", null))
         homeLocked = prefs.getBoolean("home_locked", false)
         photoMinutes = prefs.getInt("photo_minutes", DAY_MINUTES).takeIf { it in PHOTO_MINUTES } ?: DAY_MINUTES
@@ -388,6 +412,16 @@ object AerialSettings {
     fun chooseSwitchEffect(effect: SwitchEffect) {
         switchEffect = effect
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("switch_effect", effect.key) }
+    }
+
+    fun choosePlateSwell(swell: PlateSwell) {
+        plateSwell = swell
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("plate_swell", swell.key) }
+    }
+
+    fun chooseSky(choice: SkyChoice) {
+        sky = choice
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("sky", choice.key) }
     }
 
     fun choosePhotoMinutes(minutes: Int) {
