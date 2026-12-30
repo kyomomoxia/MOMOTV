@@ -1,6 +1,6 @@
 # MOMOTV：给 AI 代理的说明
 
-国产电视上的无广告桌面，Kotlin + Jetpack Compose。作者：刘默KYOMOMO。在开源项目 Aerial 的基础上开发。目标用户是**不会用电脑命令的普通人**。
+MOMOTV 是一款电视桌面应用，口号「电视，回到简单。」Kotlin + Jetpack Compose。作者：刘默KYOMOMO。在开源项目 Aerial 的基础上开发。目标用户是**不会用电脑命令的普通人**。
 
 ## 约定
 
@@ -11,6 +11,7 @@
 - 不停用、不卸载系统应用；小米上不改系统默认桌面（会导致不能待机，见 Aerial #848）。
 - 安装步骤只能依赖电视本身，手机可选，不能要求电脑。
 - 不要提交 `local/`（签名密钥）。
+- 宣传文案自己写，不要沿用 Aerial 的说法。
 - 作者一律写「刘默KYOMOMO」。`LICENSE`（和它在 `assets/LICENSE.txt` 的副本，两份要一致）里 Aerial 的版权行是 MIT 许可要求保留的，不能删改。
 
 ## 目录
