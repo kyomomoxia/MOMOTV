@@ -37,8 +37,20 @@ jobs:
           mkdir -p local
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > local/momotv.jks
           printf 'storeFile=momotv.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > local/signing.properties
+      # Robolectric 在测试时从 Maven 下载安卓系统包（MavenArtifactFetcher → ~/.m2），偶尔会失败：
+      # 缓存下来，失败时隔一会儿再试。真正的测试失败重试后仍会失败。
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - name: 单元测试
-        run: ./gradlew --console=plain testStandardReleaseUnitTest
+        run: |
+          for i in 1 2 3; do
+            ./gradlew --console=plain testStandardReleaseUnitTest && exit 0
+            [ "$i" = 3 ] || { echo "::warning::第 $i 次测试没通过，30 秒后重试"; sleep 30; }
+          done
+          exit 1
       - name: 编译
         run: ./gradlew --console=plain assembleStandardRelease assembleGuardRelease
       - name: 整理安装包
